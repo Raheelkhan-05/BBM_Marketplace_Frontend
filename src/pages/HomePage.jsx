@@ -106,12 +106,12 @@ export default function HomePage() {
             </h1>
             <SmoothScrollProvider>
                 <div className="flex items-start sm:mt-2 lg:gap-6 lg:px-6">
-                    <CategorySidebar
+                    {/* <CategorySidebar
                         activeCategoryId={activeCategory?.id}
                         activeSubcategoryId={activeSubcategory?.id}
                         onSelect={setCategoryFilter}
                         scope={scope}
-                    />
+                    /> */}
 
                     <main className="min-w-0 flex-1 px-2.5 pb-28 pt-2 sm:px-4 md:pb-20 lg:px-0">
                         {shopSlug && <ShopHeader shopSlug={shopSlug} onClear={clearShop} onLoaded={setShopName} />}

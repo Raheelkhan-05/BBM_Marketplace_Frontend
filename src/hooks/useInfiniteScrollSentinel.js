@@ -1,39 +1,50 @@
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 
-// Repeatable "approaching the bottom" sentinel, driven by Lenis's scroll
-// event (falling back to native scroll) — identical mechanism to the
-// checkSentinel/loadMore pattern already used in BrowsePage.jsx. Calls
-// `onNear` every qualifying scroll tick; `onNear` is expected to no-op
-// internally when there's nothing to do, same as loadMore() does there.
-// Pass `disabled: true` once there's nothing left to load.
-export default function useInfiniteScrollSentinel(onNear, { lookahead = 800, disabled = false } = {}) {
-    const nodeRef = useRef(null);
-    const ref = useCallback((el) => { nodeRef.current = el; }, []);
-    const cbRef = useRef(onNear);
-    cbRef.current = onNear;
+// Calls onLoadMore whenever the sentinel is (or comes within `lookahead` px of) the viewport.
+//
+// Why it is more robust than a plain IntersectionObserver:
+// - Re-created every time `disabled` flips back to false. A fresh observer reports the current
+//   state immediately, so if the sentinel is STILL in view after a page finished loading
+//   (fast scroll, short page) the next page loads instead of stalling.
+// - A passive scroll/resize check and a slow safety timer back it up.
+export default function useInfiniteScrollSentinel(onLoadMore, { lookahead = 800, disabled = false } = {}) {
+    const [node, setNode] = useState(null);
+    const cbRef = useRef(onLoadMore);
+    cbRef.current = onLoadMore;
 
     useEffect(() => {
-        if (disabled) return;
+        if (!node || disabled) return undefined;
 
+        const fire = () => cbRef.current?.();
+        const nearView = () => node.getBoundingClientRect().top <= window.innerHeight + lookahead;
+
+        let io = null;
+        if (typeof IntersectionObserver !== "undefined") {
+            io = new IntersectionObserver(
+                (entries) => { if (entries.some((e) => e.isIntersecting)) fire(); },
+                { rootMargin: `0px 0px ${lookahead}px 0px` }
+            );
+            io.observe(node);
+        }
+
+        let raf = 0;
         const check = () => {
-            const el = nodeRef.current;
-            if (!el) return;
-            const rect = el.getBoundingClientRect();
-            if (rect.top <= window.innerHeight + lookahead) cbRef.current();
+            if (raf) return;
+            raf = requestAnimationFrame(() => { raf = 0; if (nearView()) fire(); });
         };
-
-        const lenis = window.lenis;
-        if (lenis?.on) lenis.on("scroll", check);
-        else window.addEventListener("scroll", check, { passive: true });
-        window.addEventListener("resize", check);
+        window.addEventListener("scroll", check, { passive: true });
+        window.addEventListener("resize", check, { passive: true });
+        const timer = setInterval(check, 1500);
         check();
 
         return () => {
-            lenis?.off?.("scroll", check);
+            io?.disconnect();
             window.removeEventListener("scroll", check);
             window.removeEventListener("resize", check);
+            clearInterval(timer);
+            if (raf) cancelAnimationFrame(raf);
         };
-    }, [disabled, lookahead]);
+    }, [node, disabled, lookahead]);
 
-    return ref;
+    return setNode; // use as: <div ref={sentinelRef} />
 }

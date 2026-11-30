@@ -3160,6 +3160,22 @@ function PinnedEndCard({ onHome }) {
     );
 }
 
+function FeedRetry({ message, onRetry, compact = false }) {
+    return (
+        <div className={`flex flex-col items-center gap-2 px-6 text-center ${compact ? "py-5" : "py-16"}`}>
+            <p className="text-[12.5px] font-bold" style={{ color: C.ink }}>{message}</p>
+            <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-xl px-4 py-2 text-[12.5px] font-bold text-white active:scale-[0.98]"
+                style={{ background: C.primary }}
+            >
+                Try again
+            </button>
+        </div>
+    );
+}
+
 // `q` is optional — pages that don't pass it (or pass "") get the exact
 // same unfiltered behavior as before. Passing it wires up live search.
 // `toolbar` is optional too: HomePage passes the Category strip + search bar,
@@ -3178,6 +3194,11 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [hasMore, setHasMore] = useState(true);
+    const [loadError, setLoadError] = useState(null); // null | "first" | "more"
+    const nextOffsetRef = useRef(0);       // how many rows the SERVER has already given us
+    const inFlightMoreRef = useRef(false); // only one "load more" at a time
+    const retryTimerRef = useRef(null);
+    const runQueryRef = useRef(null);
     const [lightboxImages, setLightboxImages] = useState(null); // string[] | null
 
     const [editingSubmissionId, setEditingSubmissionId] = useState(null);
@@ -3661,19 +3682,24 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
     const sawDisconnectRef = useRef(false);
     // Safety net: if the socket is down, poll the open product; and resync when the tab becomes visible again.
     useEffect(() => {
+        let last = 0;
+        // Only the OPEN product is re-synced, and at most once per 20 s. It used to refetch EVERY
+        // row on each tab focus, which flooded the server's connection pool.
         const resync = () => {
+            const now = Date.now();
+            if (now - last < 20000) return;
+            last = now;
             rtLog("resync (safety net)");
             if (openItemIdRef.current) loadSellersForRef.current?.(openItemIdRef.current, { silent: true });
-            itemsRef.current.forEach((it) => refreshLowest(it.id));
         };
         const onVisible = () => { if (document.visibilityState === "visible") resync(); };
         document.addEventListener("visibilitychange", onVisible);
-        const poll = !connected ? setInterval(resync, 15000) : null;
+        const poll = !connected ? setInterval(resync, 30000) : null;
         return () => {
             document.removeEventListener("visibilitychange", onVisible);
             if (poll) clearInterval(poll);
         };
-    }, [connected, refreshLowest]);
+    }, [connected]);
     useEffect(() => () => {
         Object.values(lowestTimersRef.current).forEach(clearTimeout);
         clearTimeout(reconcileTimerRef.current);
@@ -3814,39 +3840,64 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
 
     // Single runQuery — the primary feed fetch.
     // Pinned products come back FIRST from the server, so nothing is re-ordered here.
-    const runQuery = useCallback((offset, { append }) => {
+    const runQuery = useCallback((offset, { append, attempt = 0 }) => {
+        if (append && inFlightMoreRef.current) return;
+
         abortRef.current?.abort();
         const controller = new AbortController();
         abortRef.current = controller;
         const requestToken = queryTokenRef.current;
 
         if (pinnedOnly && !token) {
-            // Pins are per account: nothing to fetch for a guest (the view shows a login prompt).
             setItems([]); setTotal(0); setHasMore(false); setLoading(false); setLoadingMore(false);
             return;
         }
+        if (append) inFlightMoreRef.current = true;
         (append ? setLoadingMore : setLoading)(true);
 
         const trimmed = q.trim();
         const addr = buyerAddressRef.current;
-        const request = fetchBrandItemsFeed({
+
+        // Network error / 5xx / non-success: retry quietly with backoff, then offer a button.
+        // It NEVER sets hasMore=false, so a bad moment can't end the list.
+        const fail = (err) => {
+            if (err?.name === "AbortError" || requestToken !== queryTokenRef.current) return;
+            if (attempt < (append ? 3 : 2)) {
+                clearTimeout(retryTimerRef.current);
+                retryTimerRef.current = setTimeout(() => {
+                    if (requestToken !== queryTokenRef.current) return;
+                    inFlightMoreRef.current = false;
+                    runQueryRef.current?.(offset, { append, attempt: attempt + 1 });
+                }, 1000 * 2 ** attempt);
+                return;
+            }
+            inFlightMoreRef.current = false;
+            setLoadError(append ? "more" : "first");
+            setLoading(false);
+            setLoadingMore(false);
+        };
+
+        fetchBrandItemsFeed({
             categoryId: category?.id || null, subcategoryId: subcategory?.id || null, q: trimmed, limit: PAGE_SIZE, offset,
             signal: controller.signal, token, shopSlug, followedOnly: pinnedOnly,
             brands: selectedBrands, groupId,
             destPincode: addr?.pincode || undefined, destState: addr?.state || undefined,
-        });
-
-        request
+        })
             .then((res) => {
-                if (!res?.success) return;
                 if (requestToken !== queryTokenRef.current) return;
+                if (!res?.success) { fail(new Error("feed failed")); return; }
+
                 const incoming = res.items || [];
+                nextOffsetRef.current = append ? nextOffsetRef.current + incoming.length : incoming.length;
+                inFlightMoreRef.current = false;
+                setLoadError(null);
                 setItems((prev) => (append ? mergeUnique(prev, incoming) : incoming));
                 setTotal(res.total ?? incoming.length ?? null);
                 setHasMore(!!res.hasMore);
                 if (groupId) setGroupInfo(res.group || null);
+                setLoading(false);
+                setLoadingMore(false);
 
-                // Analytics: ONE search_performed per finished search, after the user stops typing.
                 if (!append && trimmed) {
                     clearTimeout(searchTrackRef.current);
                     searchTrackRef.current = setTimeout(() => {
@@ -3862,13 +3913,25 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                     clearTimeout(searchTrackRef.current);
                 }
             })
-            .catch((err) => { if (err?.name !== "AbortError") setHasMore(false); })
-            .finally(() => {
-                if (requestToken !== queryTokenRef.current) return;
-                setLoading(false);
-                setLoadingMore(false);
-            });
-    }, [category?.id, subcategory?.id, q, token, shopSlug, brandsKey, isLoggedIn, pinnedOnly, groupId, verifyLowestFor]);
+            .catch(fail);
+    }, [category?.id, subcategory?.id, q, token, shopSlug, brandsKey, isLoggedIn, pinnedOnly, groupId]);
+    runQueryRef.current = runQuery;
+
+    const retryLoad = useCallback(() => {
+        const more = loadError === "more";
+        setLoadError(null);
+        inFlightMoreRef.current = false;
+        runQueryRef.current?.(more ? nextOffsetRef.current : 0, { append: more });
+    }, [loadError]);
+
+    // Back online: retry by itself if the last load failed.
+    useEffect(() => {
+        if (!loadError) return undefined;
+        const onOnline = () => retryLoad();
+        window.addEventListener("online", onOnline);
+        return () => window.removeEventListener("online", onOnline);
+    }, [loadError, retryLoad]);
+    useEffect(() => () => clearTimeout(retryTimerRef.current), []);
 
     useEffect(() => {
         const key = `${feedKey}::${groupId || ""};`;
@@ -3881,6 +3944,9 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
 
         clearTimeout(debounceRef.current);
         queryTokenRef.current += 1;
+        clearTimeout(retryTimerRef.current);
+        inFlightMoreRef.current = false;
+        setLoadError(null);
         closeDropdown();
         abortRef.current?.abort();
 
@@ -3897,6 +3963,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                 restoreScrollRef.current = snap.scrollY;
                 isFirstRun.current = false;
                 setItems(snap.items);
+                nextOffsetRef.current = snap.offset ?? snap.items.length;
                 setTotal(snap.total);
                 setHasMore(snap.hasMore);
                 setLoading(false);
@@ -4001,8 +4068,11 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
     }, [items, loading, lenis]);
 
     const sentinelRef = useInfiniteScrollSentinel(
-        () => !loadingMore && hasMore && runQuery(items.length, { append: true }),
-        { lookahead: 800, disabled: loading || loadingMore || !hasMore }
+        () => {
+            if (inFlightMoreRef.current || !hasMore || loadError) return;
+            runQuery(nextOffsetRef.current, { append: true });
+        },
+        { lookahead: 1200, disabled: loading || loadingMore || !hasMore || !!loadError }
     );
 
     // ── Variants view ───────────────────────────────────────────────────────
@@ -4020,7 +4090,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         });
         closeDropdown();
         // Remember the feed so Back restores it instantly, at the same scroll position.
-        feedSnapshotRef.current = { key: feedKey, items, total, hasMore, scrollY: window.scrollY, t: Date.now() };
+        feedSnapshotRef.current = { key: feedKey, items, total, hasMore, offset: nextOffsetRef.current, scrollY: window.scrollY, t: Date.now() };
         const next = new URLSearchParams(searchParams);
         next.set("group", groupItem.group_id || groupItem.generic_product_id || groupItem.id);
         setSearchParams(next, { state: { fromFeed: true, groupName: groupItem.name, groupCount: groupItem.variant_count } });
@@ -4409,7 +4479,9 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                         </div>
                     )
                     : pinnedNotice ? pinnedNotice
-                        : items.length === 0 ? (
+                        : items.length === 0 && loadError === "first" ? (
+                            <FeedRetry message="Couldn't load products. Check your connection." onRetry={retryLoad} />
+                        ) : items.length === 0 ? (
                             <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
                                 <Package className="h-6 w-6" style={{ color: C.hair }} />
                                 <p className="text-[13px] font-bold" style={{ color: C.ink }}>
@@ -4587,6 +4659,9 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                                     </div>
                                 ))}
                             </div>
+                        )}
+                        {loadError === "more" && (
+                            <FeedRetry compact message="Couldn't load more products." onRetry={retryLoad} />
                         )}
                         <div ref={sentinelRef} className="h-1" />
                     </>
