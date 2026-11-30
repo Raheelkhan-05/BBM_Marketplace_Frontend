@@ -73,6 +73,7 @@ function HighlightedName({ name, term }) {
     );
 }
 
+
 function BrandLogo({ src, name }) {
     const [failed, setFailed] = useState(false);
     const [loaded, setLoaded] = useState(false);
