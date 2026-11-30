@@ -16,6 +16,7 @@ import { ArrowUpRight, LogOut, Mail, Phone, Store, User, X } from "lucide-react"
 import { useAuth } from "../context/AuthContext.jsx";
 import { useHomeFilters } from "../context/HomeFiltersContext.jsx";
 import SmartLink from "./SmartLink.jsx";
+// import Logo_New from "/Logo_New.jpeg";
 import { useNavigate, useLocation } from "react-router-dom";
 import MarketplaceSearchBar from "./MarketplaceSearchBar";
 import DeliverToBar from "./shipping/DeliverToBar.jsx";
@@ -364,13 +365,8 @@ export default function Header() {
       style={{ borderColor: "#E4E9EC", paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0 md:gap-y-2 px-3 pb-2 pt-2 sm:px-4 lg:flex-nowrap lg:gap-4 lg:px-6">
-        <SmartLink to="/" aria-label="BBM home" className="flex shrink-0 items-center">
-          <span
-            className="whitespace-nowrap text-[22px] ps-1 font-extrabold leading-none"
-            style={{ fontFamily: "'Manrope', sans-serif", color: "#092747" }}
-          >
-            bbm.business
-          </span>
+        <SmartLink to="/" aria-label="BBM home" className="flex shrink-0 items-center ps-2">
+          <img src="/Logo_New.png" alt="BBM Business" className="h-9 lg:h-12 object-contain" />
         </SmartLink>
 
         {/* The single search instance: own row on phones, inline from md up. */}
