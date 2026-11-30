@@ -137,6 +137,8 @@ import ImageLightbox from "../ImageLightbox.jsx";
 import PromotionPlanModal, { PromotionRow, savePromotionPlan, saveResultMessage } from "../seller/listingForm/PromotionPlanModal.jsx";
 import BrandItemDetailModal from "../catalog/BrandItemDetailModal";
 
+import useCategoryTree from "../../hooks/useCategoryTree.js"; // default import in your code: import useCategoryTree from ...
+import { shortLabel } from "../../hooks/useCategories.js";
 import StoreCheckoutBar from "./StoreCheckoutBar.jsx";
 
 import BuyNowModal from "../BuyNowModal";
@@ -3206,7 +3208,20 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
 
     const [sellerSortMode, setSellerSortMode] = useState("best_price");
 
-    const { includeGst } = useHomeFilters();
+    const { includeGst, setCategoryFilter } = useHomeFilters();
+    const catTree = useCategoryTree({ shopSlug: null, brandName: null });
+    const fillers = useMemo(
+        () => (catTree.categories || [])
+            .filter((c) => !isHiddenLabel(c.name))
+            .map((c) => ({
+                key: c.id,
+                label: shortLabel(c.name),
+                onClick: () => { setCategoryFilter(c, null); window.scrollTo({ top: 0, behavior: "smooth" }); },
+            })),
+        [catTree.categories, setCategoryFilter]
+    );
+    const rotate = (a, n) => (a.length ? [...a.slice(n % a.length), ...a.slice(0, n % a.length)] : a);
+
 
     const stickyTop = useHeaderStickyOffset();
 
@@ -4217,6 +4232,32 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         () => new Map(groupBanners.map((b) => [String(b.group_id), b])),
         [groupBanners]
     );
+    // Banners in the admin's order, then any the plan did not list.
+    const orderedBanners = (() => {
+        const ids = (bannerPlan?.blocks || []).flatMap((b) => b.groups).map(String);
+        const seen = new Set(ids);
+        return [
+            ...ids.map((id) => bannerById.get(id)).filter(Boolean),
+            ...groupBanners.filter((b) => !seen.has(String(b.group_id))),
+        ];
+    })();
+
+    // Hand out banners to the ad blocks so the same banner is not shown twice.
+    const fillerPool = (() => {
+        const none = { hero: [], duo: [], strip: [] };
+        if (!paidAdsOn || columnCount < 3) return none;
+        let i = 0;
+        const take = (n) => { const out = orderedBanners.slice(i, i + n); i += out.length; return out; };
+        const nDuo = Math.min(liveAds.home_duo?.length || 0, 2);
+        const nStrip = Math.min(liveAds.home_strip?.length || 0, 3);
+        return {
+            hero: liveAds.home_hero?.length ? take(4) : [],
+            duo: nDuo ? take(Math.max(0, Math.min(columnCount, 5) - nDuo)) : [],
+            strip: nStrip ? take(Math.max(0, Math.min(columnCount, 5) - nStrip)) : [],
+        };
+    })();
+    const reservedIds = new Set(Object.values(fillerPool).flat().map((b) => String(b.group_id)));
+
     const groupKeyOf = (it) => String(it.group_id || it.generic_product_id || it.id);
 
     // Banners of the group being viewed. The admin banner wins; the group's own
@@ -4236,17 +4277,23 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
 
     const blocksPlan = (() => {
         if (!showBannerBlocks) return [];
-        if (!category?.id && !shopSlug) return bannerPlan.blocks; // plain Home: server plan as built
-
-        // Category or seller view: keep only banners whose group is actually in this feed
-        // (daily order preserved), then re-pack them into the same mix of layouts so it
-        // never looks like a plain list.
+        const free = (id) => !reservedIds.has(String(id));
+        const scoped = !!category?.id || !!shopSlug;
         const inFeed = new Set(
-            displayItems
-                .filter((it) => it.row_type === "group" && bannerById.has(groupKeyOf(it)))
-                .map(groupKeyOf)
+            displayItems.filter((it) => it.row_type === "group" && bannerById.has(groupKeyOf(it))).map(groupKeyOf)
         );
-        const ids = bannerPlan.blocks.flatMap((b) => b.groups).map(String).filter((id) => inFeed.has(id));
+        const ids = bannerPlan.blocks.flatMap((b) => b.groups).map(String)
+            .filter(free).filter((id) => !scoped || inFeed.has(id));
+
+        // Desktop: rows of equal tiles, one per feed column. Never a single giant banner.
+        if (columnCount >= 3) {
+            const per = Math.min(columnCount, 4);
+            const out = [];
+            for (let i = 0, n = 0; i < ids.length; i += per, n++) out.push({ key: `row:${n}`, template: "row", groups: ids.slice(i, i + per) });
+            return out;
+        }
+        if (!scoped) return bannerPlan.blocks.map((b) => ({ ...b, groups: b.groups.filter(free) })).filter((b) => b.groups.length);
+
         const pattern = ["hero", "duo", "mosaic", "trio", "duo", "quad"];
         const size = { hero: 1, duo: 2, mosaic: 3, trio: 3, quad: 4 };
         const out = [];
@@ -4263,7 +4310,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
     // otherwise it would disappear from both places.
     const placedIds = new Set(blocksPlan.flatMap((b) => b.groups).map(String));
     const columnSource = showBannerBlocks
-        ? displayItems.filter((it) => !(it.row_type === "group" && placedIds.has(groupKeyOf(it))))
+        ? displayItems.filter((it) => !(it.row_type === "group" && (placedIds.has(groupKeyOf(it)) || reservedIds.has(groupKeyOf(it)))))
         : displayItems;
 
     // Split the feed into sections; a banner block follows each FULL section
@@ -4447,12 +4494,8 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                 ref={listWrapRef}
             >
                 {paidAdsOn && (
-                    <HomeAdsTop
-                        ads={liveAds}
-                        categoryId={category?.id || null}
-                        isPinned={pinnedNow}
-                        onTogglePin={handleToggleFollow}
-                    />
+                    <HomeAdsTop ads={liveAds} categoryId={category?.id || null} columns={columnCount}
+                        fillers={fillerPool.hero} onFiller={openBanner} isPinned={pinnedNow} onTogglePin={handleToggleFollow} />
                 )}
 
                 {/* While the banner plan loads, hold its place so banners don't pop in and shove the list down. */}
@@ -4631,7 +4674,8 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                                             </div>
                                         )}
                                         {paidAdsOn && adSlotsAfter(si, sections.length).map((k) => (
-                                            <AdBannerBlock key={k} placement={k} ads={liveAds[k]} />
+                                            <AdBannerBlock key={k} placement={k} ads={liveAds[k]} columns={columnCount}
+                                                fillers={k === "home_duo" ? fillerPool.duo : fillerPool.strip} onFiller={openBanner} />
                                         ))}
                                         {section.block && (
                                             <GroupBannerBlock
