@@ -51,9 +51,11 @@ function StretchLink({ preview, ad, className, children }) {
     return <Link to={adHref(ad)} rel="sponsored" aria-label={adLabel(ad)} className={`${className} ${STRETCH}`}>{children}</Link>;
 }
 
-function Media({ ad, pick, width, priority, className = "", style }) {
+function Media({ ad, pick, width, priority, className = "", style, ratio }) {
+    // `ratio` locks the shape with the padding technique, so a stretching grid / flex parent can never change it.
+    const box = ratio ? { height: 0, paddingTop: `${100 / ratio}%`, ...style } : style;
     return (
-        <div className={`relative w-full overflow-hidden bg-[#F4F5F6] ${className}`} style={style}>
+        <div className={`relative w-full overflow-hidden bg-[#F4F5F6] ${className}`} style={box}>
             <img
                 src={resizedImageUrl(pick.url, { width })}
                 alt={ad.creative?.alt || ad.shop_name || ""}
@@ -114,7 +116,7 @@ function Filler({ b, placement, onOpen }) {
             aria-label={`${b.name}${n ? `, ${n} variants` : ""}. View all variants`}
             className={`group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition hover:shadow-md ${FOCUS}`}
         >
-            <span className="relative block w-full overflow-hidden bg-[#F4F5F6]" style={{ aspectRatio: String(RATIO[placement]) }}>
+            <span className="relative block w-full overflow-hidden bg-[#F4F5F6]" style={{ height: 0, paddingTop: `${100 / RATIO[placement]}%` }}>
                 <img src={resizedImageUrl(pick.url, { width: WIDTH[placement] })} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
             </span>
@@ -274,7 +276,7 @@ function AdCard({ item, placement, preview }) {
     const { ad, pick } = item;
     return (
         <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#de3207]/25 bg-white shadow-[0_8px_22px_-14px_rgba(222,50,7,0.55)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-14px_rgba(222,50,7,0.7)]">
-            <Media ad={ad} pick={pick} width={WIDTH[placement]} priority={false} style={{ aspectRatio: String(RATIO[placement]) }} />
+            <Media ad={ad} pick={pick} width={WIDTH[placement]} priority={false} ratio={RATIO[placement]} />
             <Caption ad={ad} preview={preview} />
         </div>
     );
@@ -283,7 +285,7 @@ function AdCard({ item, placement, preview }) {
 function CardRow({ placement, items, preview, compact, ghosts, columns, fillers, onFiller }) {
     const per = PER_ROW[placement];
     const grid = !compact && !preview && columns >= per;
-    const cols = Math.min(Math.max(columns, per), 5);
+    const cols = Math.min(Math.max(columns, per), 3); // never more than 3 cards per row, each in its own true ratio
     const fill = grid && fillers?.length ? fillers.slice(0, Math.max(0, cols - items.length)) : [];
 
     if (grid) {

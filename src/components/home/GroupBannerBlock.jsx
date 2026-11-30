@@ -1,9 +1,6 @@
 // components/home/GroupBannerBlock.jsx — one full-width "block" of 1–4 banners, shown between feed sections.
 // Layout is driven by `columnCount` (1 = phone) instead of CSS breakpoints, so it always matches the feed
 // and the admin preview. Template names/counts MUST match TEMPLATES in services/groupBanners.service.js.
-//
-// NEW: template "row" (used by HomeProductFeed on desktop, 3+ feed columns). Banners sit in ONE row of equal 4:3 tiles,
-// one tile per feed column, so a single banner can never stretch to a ~800px-tall hero on a wide screen.
 import { motion } from "framer-motion";
 import { resizedImageUrl } from "../../utils/imageUrl";
 import { pickImage } from "./bannerShapes.js";
@@ -51,21 +48,11 @@ export default function GroupBannerBlock({ block, bannersById, columnCount = 3, 
     const items = (block?.groups || []).map((id) => bannersById.get(String(id))).filter(Boolean);
     if (!items.length) return null;
 
-    const isRow = block.template === "row";
     // If a banner went missing, fall back to the template that fits what is left.
-    const tpl = isRow ? "row" : COUNT[block.template] === items.length ? block.template : BY_COUNT[Math.min(items.length, 4) - 1];
+    const tpl = COUNT[block.template] === items.length ? block.template : BY_COUNT[Math.min(items.length, 4) - 1];
 
     let body;
-    if (tpl === "row") {
-        const cols = Math.min(Math.max(columnCount, 2), 4);
-        body = (
-            <div className={`grid ${GAP}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-                {items.map((b, i) => (
-                    <Slot key={b.group_id} banner={b} ratio={4 / 3} cls="aspect-[4/3]" width={640} priority={priority && i === 0} onOpen={onOpen} />
-                ))}
-            </div>
-        );
-    } else if (tpl === "mosaic") {
+    if (tpl === "mosaic") {
         body = (
             <div className={`grid grid-cols-2 ${GAP}`}>
                 <Slot banner={items[0]} ratio={3 / 4} cls="aspect-[3/4]" width={720} priority={priority} onOpen={onOpen} />
