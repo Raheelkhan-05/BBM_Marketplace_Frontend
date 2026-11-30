@@ -7,17 +7,36 @@ import { readImpersonation, saveImpersonation, leaveImpersonation } from "../uti
 const AuthContext = createContext(null);
 const DEV_TOKEN_KEY = "bbm_dev_bypass_token";
 const AUTH_TOKEN_KEY = "bbm_auth_token";
+const ROLE_HINT_KEY = "bbm_role_hint";
 
-// (Realtime note from the previous version kept in spirit: every real-time push goes through
-// Socket.IO via useSocket(); registerResyncHandler/runResync below is the tab-focus safety net.)
+// ---- Role hint -------------------------------------------------------------
+// A tiny, token-keyed flag ("is this session a salesperson?") written whenever the
+// profile loads. It is ONLY used for routing, so a salesperson is sent to /sales on
+// the very first render, without waiting for /auth/me and without ever painting Home.
+// It is not a cached profile; the real profile is always fetched fresh.
+const hintKey = (token) => (token ? String(token).slice(-24) : null);
 
-// Reads whichever session token is stored, synchronously, with
-// no async work at all. Used as AuthProvider's INITIAL state (see
-// useState below) — not inside an effect — so "is this person logged
-// in" is known the instant this component first renders, before the
-// browser has even painted anything.
-//
-// An admin "act as user" session (sessionStorage, this tab only) always wins over a stored login.
+function readSalesHint(token) {
+  if (!token) return null;
+  try {
+    const raw = localStorage.getItem(ROLE_HINT_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    return c?.k === hintKey(token) ? !!c.s : null;
+  } catch { return null; }
+}
+function writeSalesHint(token, isSales) {
+  try { localStorage.setItem(ROLE_HINT_KEY, JSON.stringify({ k: hintKey(token), s: !!isSales })); } catch { /* private mode */ }
+}
+function clearSalesHint() {
+  try { localStorage.removeItem(ROLE_HINT_KEY); } catch { /* private mode */ }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Reads whichever session token is stored, synchronously, so "is this person
+// logged in" is known on the first render.
+// An admin "act as user" session (sessionStorage, this tab only) always wins.
 function readStoredSession() {
   if (typeof window === "undefined") return null;
   const imp = readImpersonation();
@@ -30,19 +49,15 @@ function readStoredSession() {
 }
 
 export function AuthProvider({ children }) {
-  // Lazy initializer — runs once, synchronously, on first render.
   const [session, setSession] = useState(readStoredSession);
   const [profile, setProfile] = useState(null);
-  // { sessionId, targetName, companyName, adminName, reason, expiresAt } while an admin is acting as a user.
+  // true / false / null (unknown) — see the role hint notes above.
+  const [salesHint, setSalesHint] = useState(() => readSalesHint(readStoredSession()?.access_token));
   const [impersonation, setImpersonation] = useState(() => readImpersonation()?.meta ?? null);
   const identifiedUserIdRef = useRef(null);
 
-  // Only tracks whether the PROFILE fetch for an already-known session is
-  // still in flight. A guest (no stored token) starts with this already false.
   const [profileLoading, setProfileLoading] = useState(!!session);
 
-  // Consumers can register a "catch up" refetch that runs whenever the
-  // tab regains focus/visibility, or comes back online.
   const resyncRef = useRef(new Set());
 
   const registerResyncHandler = useCallback((callback) => {
@@ -70,55 +85,65 @@ export function AuthProvider({ children }) {
     };
   }, [runResync]);
 
+  // Loads /auth/me and RETURNS the profile (or null), so callers such as the login page
+  // can route on the result immediately.
+  //
+  // Only a *definitive* 401 ends the session (and is re-confirmed once first).
+  // Network failures, timeouts and 5xx never log anyone out and never wipe a
+  // profile that is already loaded.
   const loadProfile = useCallback(async (token, attempt = 0) => {
     if (!token) {
       setProfile(null);
-      return;
+      return null;
     }
     try {
       const res = await fetchMe(token);
       if (res?.success) {
-        setProfile({
+        const next = {
           ...res.profile,
           seller_status: res.seller_status,
           businessProfile: res.businessProfile,
           shop_slug: res.businessProfile?.shop_slug ?? res.shop_slug ?? null,
           notificationChannel: res.notificationChannel,
           // TEAM: null for a solo company; { id, role, isAdmin, actorId } when the account has a team.
-          // For a team member, `profile` above is the COMPANY's profile (same id chat/orders use).
           team: res.team ?? null,
-        });
-        return;
+        };
+        setProfile(next);
+        const isSales = next.team?.role === "salesperson";
+        writeSalesHint(token, isSales);
+        setSalesHint(isSales);
+        return next;
       }
-      // 401 covers an expired session AND a team member who has been removed (TEAM_ACCESS_REMOVED).
-      // For an admin session it means the session ended or was revoked: drop it without touching any real login.
       if (res?.status === 401) {
-        if (readImpersonation()?.token === token) { leaveImpersonation("/home"); return; }
+        // Confirm once before ending the session, in case of a one-off server hiccup.
+        if (attempt < 1) {
+          await sleep(600);
+          return loadProfile(token, attempt + 1);
+        }
+        if (readImpersonation()?.token === token) { leaveImpersonation("/home"); return null; }
         await clearSession();
-        return;
+        return null;
       }
-      if (attempt < 2) {
-        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
-        return loadProfile(token, attempt + 1);
-      }
-      setProfile(null);
     } catch {
-      if (attempt < 2) {
-        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
-        return loadProfile(token, attempt + 1);
-      }
-      setProfile(null);
+      /* fall through to retry */
     }
+    if (attempt < 3) {
+      await sleep(500 * (attempt + 1));
+      return loadProfile(token, attempt + 1);
+    }
+    // Out of retries (offline / server down): keep the session and any profile already loaded.
+    return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const clearSession = useCallback(async () => {
-    // Inside an admin session, "clear" only ever means leaving that session; the real login is never touched.
     if (readImpersonation()) { leaveImpersonation("/home"); return; }
     posthog?.reset();
     identifiedUserIdRef.current = null;
     localStorage.removeItem(DEV_TOKEN_KEY);
     localStorage.removeItem(AUTH_TOKEN_KEY);
+    clearSalesHint();
+    setSalesHint(null);
     setSession(null);
     setProfile(null);
     await supabase.auth.signOut().catch(() => { });
@@ -130,7 +155,9 @@ export function AuthProvider({ children }) {
     identifiedUserIdRef.current = null;
     localStorage.removeItem(DEV_TOKEN_KEY);
     localStorage.removeItem(AUTH_TOKEN_KEY);
-    await supabase.auth.signOut();
+    clearSalesHint();
+    setSalesHint(null);
+    await supabase.auth.signOut().catch(() => { });
     setSession(null);
     setProfile(null);
   }, []);
@@ -142,29 +169,23 @@ export function AuthProvider({ children }) {
     return loadProfile(token);
   }, [loadProfile]);
 
-  // Call this after OTP verify / onboarding / joining a team. Stores the JWT in real-session
-  // storage (not the dev-bypass key) so isLoggedIn flips true and protected
-  // routes (like /home) unblock immediately. Resolves once the profile has loaded.
+  // After OTP verify / onboarding / joining a team. Resolves WITH the loaded profile
+  // (null if it couldn't be loaded), so the caller can pick the right destination.
   const setAuthSession = useCallback((token) => {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
     setSession({ access_token: token });
     return loadProfile(token);
   }, [loadProfile]);
 
-  // Admin "act as user": stores the short-lived admin token in THIS TAB ONLY (sessionStorage).
-  // Resolves once the user's profile has loaded, so the caller can navigate without a guest flash.
   const startImpersonation = useCallback((token, meta) => {
     saveImpersonation(token, meta);
     setImpersonation(meta);
     setProfile(null);
+    setSalesHint(null);
     setSession({ access_token: token, impersonating: true });
     return loadProfile(token);
   }, [loadProfile]);
 
-  // The profile is resolved after login and on a restored session. Identifying
-  // here attributes all later browser captures and errors without repeating it
-  // at individual pages or event call sites.
-  // Never during an admin session: the admin's browsing must not be attributed to the user.
   useEffect(() => {
     if (impersonation) return;
     const distinctId = profile?.id ? String(profile.id) : null;
@@ -178,7 +199,6 @@ export function AuthProvider({ children }) {
     }
 
     if (identifiedUserIdRef.current === distinctId) return;
-
     if (identifiedUserIdRef.current) posthog?.reset();
 
     posthog?.identify(distinctId, {
@@ -199,17 +219,18 @@ export function AuthProvider({ children }) {
     }
     init();
 
+    // Login here is our own OTP JWT, not Supabase auth. A background Supabase event must
+    // never replace that token (a Supabase token fails our JWT check and looks like an
+    // "expired session"). Only accept a Supabase session if we hold no custom token at all.
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (event === "INITIAL_SESSION") return;
-      if (readImpersonation()) return; // an admin session must never be replaced by a background auth event
+      if (readImpersonation()) return;
+      if (localStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(DEV_TOKEN_KEY)) return;
       if (newSession?.access_token) {
         localStorage.setItem(AUTH_TOKEN_KEY, newSession.access_token);
         setSession(newSession);
         loadProfile(newSession.access_token);
-      } else if (
-        !localStorage.getItem(DEV_TOKEN_KEY) &&
-        !localStorage.getItem(AUTH_TOKEN_KEY)
-      ) {
+      } else {
         setSession(null);
         setProfile(null);
       }
@@ -222,7 +243,26 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Slow / offline start: if we hold a token but the profile never loaded, try again
+  // as soon as the device is back online or the tab becomes visible. No logout involved.
+  useEffect(() => {
+    if (!session?.access_token || profile) return;
+    const retry = () => {
+      if (document.visibilityState === "visible") loadProfile(session.access_token);
+    };
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [session, profile, loadProfile]);
+
   const isLoggedIn = !!session?.access_token;
+  // Real profile wins; until it arrives, fall back to the hint so routing is instant.
+  const isSalesperson = profile ? profile.team?.role === "salesperson" : salesHint === true;
+  // Do we know enough about the role to render a marketplace page safely?
+  const roleResolved = !session?.access_token || !!profile || salesHint !== null || !profileLoading;
 
   return (
     <AuthContext.Provider
@@ -233,13 +273,13 @@ export function AuthProvider({ children }) {
         initializing: profileLoading,
         isLoggedIn,
         effectiveLoggedIn: isLoggedIn,
-        // ADMIN "ACT AS USER"
         isImpersonating: !!impersonation,
         impersonation,
         startImpersonation,
         // TEAM
         isTeamMember: !!profile?.team && !profile.team.isAdmin,
-        isSalesperson: profile?.team?.role === "salesperson",
+        isSalesperson,
+        roleResolved,
         isTeamAdmin: !profile?.team || !!profile.team.isAdmin,
         signOut,
         clearSession,

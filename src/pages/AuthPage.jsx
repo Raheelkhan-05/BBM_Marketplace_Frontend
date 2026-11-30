@@ -34,6 +34,7 @@ const RESEND_SECONDS = 30;
 // page refresh mid-OTP / an abandoned-then-resumed onboarding still returns
 // them to the exact URL (path + query string) they started from.
 const REDIRECT_KEY = "bbm_post_login_redirect";
+const SALES_HOME = "/sales/dashboard";
 
 function toInternalPath(raw) {
   let path = null;
@@ -104,7 +105,7 @@ const BRAND_NAMES = [
 ];
 const BRANDS = BRAND_NAMES.map((name) => ({
   name,
-  src: `/brand/${name.toLowerCase().replace(/\s+/g, "-")}.jpg`,
+  src: `/brands/${name.toLowerCase().replace(/\s+/g, "-")}.jpg`,
 }));
 const RAIL_A = BRANDS.filter((_, i) => i % 2 === 0);
 const RAIL_B = BRANDS.filter((_, i) => i % 2 === 1);
@@ -953,7 +954,7 @@ export default function AuthPage() {
   // its "Verifying…" state instead of flickering back to an editable form.
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState(null);
-  const { setAuthSession, refreshProfile, profile, session, needsOnboarding, initializing } = useAuth();
+  const { setAuthSession, refreshProfile, profile, session, needsOnboarding, initializing, isSalesperson } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isNewUser, setIsNewUser] = useState(null); // eslint-disable-line no-unused-vars
@@ -970,9 +971,9 @@ export default function AuthPage() {
   // Resolved once on mount: the full URL the person came from (path + query).
   const [redirectTo] = useState(() => resolveRedirect(location.state));
 
-  const finishAndRedirect = useCallback(() => {
+  const finishAndRedirect = useCallback((dest) => {
     clearStoredRedirect();
-    navigate(redirectTo, { replace: true });
+    navigate(dest || redirectTo, { replace: true });
   }, [navigate, redirectTo]);
 
   // Resume an abandoned onboarding: the page was opened with an existing
@@ -982,13 +983,19 @@ export default function AuthPage() {
     if (initializing) return;
     if (loginFlowRef.current) return;
     if (step !== "identifier") return;
+    // Already signed in as a salesperson: never show login or Home, go straight to /sales.
+    if (isSalesperson) {
+      clearStoredRedirect();
+      navigate(SALES_HOME, { replace: true });
+      return;
+    }
     if (!session?.access_token || !profile) return;
     if (needsOnboarding) {
       setToken(session.access_token);
       setLoginType(profile.email ? "email" : "phone");
       setStep("onboarding");
     }
-  }, [initializing, needsOnboarding, session, profile, step]);
+  }, [initializing, needsOnboarding, session, profile, step, isSalesperson, navigate]);
 
   // Avoid flashing the "enter phone/email" screen while we're still
   // figuring out whether this session needs resuming.
@@ -1040,23 +1047,18 @@ export default function AuthPage() {
           return setError(res.message || "That code didn't match. Check and try again.");
         }
         setToken(res.token);
-        // Session must be set in the { access_token } shape AuthContext
-        // expects, or isLoggedIn (and every protected route) stays false.
-        await setAuthSession?.(res.token);
+        const loaded = await setAuthSession?.(res.token);
         setIsNewUser(res.isNewUser);
         track("login_otp_verified", { is_new_user: !!res.isNewUser, channel: detectChannel(identifier) });
 
-        // `isNewUser` comes straight from the server (onboarding_step !==
-        // "done"), so it is the single source of truth here.
         if (res.isNewUser) {
           setStep("onboarding");
           loginFlowRef.current = false;
         } else {
-          // Fully set-up user: never show the onboarding screen at all.
-          // Keep loginFlowRef true; we're leaving this page.
           track("login_completed", { channel: detectChannel(identifier) });
           setRedirecting(true);
-          finishAndRedirect();
+          // Salesperson: go directly to /sales, ignoring any stored "from" URL.
+          finishAndRedirect(loaded?.team?.role === "salesperson" ? SALES_HOME : undefined);
         }
       } catch (e) {
         loginFlowRef.current = false;

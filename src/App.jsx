@@ -2,7 +2,7 @@
 import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
-import { AuthProvider } from "./context/AuthContext.jsx";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import { RequireAuth, RequireGuest, RequireAdmin } from "./components/RouteGuards.jsx";
 import ScrollToTop from "./lib/ScrollToTop.jsx";
 import Layout from "./components/Layout.jsx";
@@ -102,6 +102,16 @@ function RouteFallback() {
   return null;
 }
 
+// Salespeople only ever use /sales. With the role hint from AuthContext this redirects on the very
+// first render (no Home paint, no network wait). If the role is genuinely unknown (token present,
+// profile still loading, no hint) render nothing rather than the marketplace.
+function SalespersonRedirect({ children }) {
+  const { isSalesperson, roleResolved } = useAuth();
+  if (isSalesperson) return <Navigate to="/sales/dashboard" replace />;
+  if (!roleResolved) return null;
+  return children;
+}
+
 function App() {
   // The primary bottom-nav destinations (Home, Seller Listing, Chat, Cart,
   // Orders, Wallet) are reachable from almost every screen in the app —
@@ -180,7 +190,7 @@ function App() {
                     so a link opened by someone who isn't a seller yet still renders. */}
                 <Route path="/sell/enquiry/:id" element={<GrowEnquiryDetailPage />} />
 
-                <Route element={<Layout />}>
+                <Route element={<SalespersonRedirect><Layout /></SalespersonRedirect>}>
                   <Route path="/" element={<Navigate to="/home" replace />} />
 
                   <Route path="/home" element={<HomePage />} />
