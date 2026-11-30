@@ -22,7 +22,15 @@ function readDims(file) {
     });
 }
 
-function UploadTile({ shape, url, busy, error, onPick }) {
+const TIP = {
+    home_hero: "Shown in full on every device. On phones it is about 360px wide, so use large, bold text.",
+    home_duo: "Shown in full. On phones each card is about 300px wide, so keep text large.",
+    home_strip: "Shown in full as a square. On phones each tile is about 200px wide, so keep it simple: a logo and a few big words.",
+};
+// in UploadTile's last <p>: pass `tip={TIP[placement.key]}` and render
+// JPG, PNG or WebP, up to 2 MB, exactly {meta.label}. {tip}
+
+function UploadTile({ shape, url, busy, tip, error, onPick }) {
     const meta = SHAPE_BY_KEY[shape] || { label: shape, ratio: 1, hint: "" };
     const inputRef = useRef(null);
     return (
@@ -40,7 +48,7 @@ function UploadTile({ shape, url, busy, error, onPick }) {
             </button>
             <input ref={inputRef} type="file" accept={TYPES.join(",")} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(shape, f); }} />
             {error && <p className="ad-err" role="alert"><AlertTriangle size={14} aria-hidden="true" /> {error}</p>}
-            <p className="ad-mute">JPG, PNG or WebP, up to 2 MB, exactly {meta.label}.{shape === "wide" ? " On desktop the sides of this banner are cropped a little, so keep the key content in the middle." : ""}</p>
+            <p className="ad-mute">JPG, PNG or WebP, up to 2 MB, exactly {meta.label}. {tip}</p>
         </div>
     );
 }
@@ -106,7 +114,7 @@ export default function CreativeStep({ token, placement, value, onChange, onPick
                     <h3>Banner image{placement.aspectKeys.length > 1 ? "s" : ""}</h3>
                     <div className="ad-up-grid">
                         {placement.aspectKeys.map((shape) => (
-                            <UploadTile key={shape} shape={shape} url={value.images?.[shape]} busy={!!busy[shape]} error={errors[shape]} onPick={pick} />
+                            <UploadTile key={shape} shape={shape} url={value.images?.[shape]} tip={TIP[placement.key]} busy={!!busy[shape]} error={errors[shape]} onPick={pick} />
                         ))}
                     </div>
                     <label className="ad-field">

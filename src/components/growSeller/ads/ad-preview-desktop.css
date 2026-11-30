@@ -1,0 +1,201 @@
+/* ad-preview-desktop.css — NEW file, imported by AdPlacementPreview.jsx after ad-preview.css.
+   Device switch, scaled desktop frame and the "View larger" modal. Prefixed pv- like the rest. */
+
+/* a little more room for the preview on desktop */
+@media (min-width: 900px) {
+    .pv-split {
+        grid-template-columns: minmax(0, 1fr) 380px;
+    }
+}
+
+/* Phone / Desktop switch */
+.pv-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.pv-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: #F1F3F4;
+}
+
+.pv-toggle button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #5B6770;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pv-toggle button[aria-pressed="true"] {
+    background: #fff;
+    color: #141B22;
+    box-shadow: 0 1px 3px rgba(11, 17, 22, .18);
+}
+
+.pv-big {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border: 1px solid rgba(11, 17, 22, .15);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    color: #141B22;
+    cursor: pointer;
+}
+
+/* scaled desktop frame (drawn 1200px wide, scaled down with a transform) */
+.pv-desk {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid rgba(11, 17, 22, .14);
+    border-radius: 12px;
+    background: #fff;
+}
+
+.pv-desk-in {
+    transform-origin: top left;
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.pv-deskscreen {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding-bottom: 36px;
+    background: #fff;
+}
+
+.pv-dbar {
+    display: flex;
+    gap: 7px;
+    padding: 10px 14px;
+    background: #F1F3F4;
+}
+
+.pv-dbar i {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #CBD1D5;
+}
+
+.pv-dtop {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 110px 42px;
+    gap: 16px;
+    align-items: center;
+    padding: 0 24px;
+}
+
+.pv-dchips {
+    display: flex;
+    gap: 10px;
+    padding: 0 24px;
+    overflow: hidden;
+}
+
+.pv-dbody {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 6px 24px 0;
+}
+
+.pv-dgrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.pv-drow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+/* the wireframe pieces were sized for a phone: enlarge them inside the desktop frame */
+.pv-deskscreen .pv-slot {
+    margin: 16px -8px 4px;
+    padding: 18px 8px 8px;
+    border-radius: 22px;
+    outline-width: 3px;
+}
+
+.pv-deskscreen .pv-slot-tag {
+    left: 18px;
+    top: -15px;
+    padding: 4px 14px;
+    font-size: 14px;
+}
+
+.pv-deskscreen .pv-shelf-h {
+    font-size: 18px;
+}
+
+.pv-deskscreen .pv-card {
+    flex: 0 0 190px;
+    padding: 10px;
+}
+
+.pv-deskscreen .pv-gap {
+    font-size: 13px;
+}
+
+.pv-deskscreen .pv-empty {
+    font-size: 16px;
+}
+
+/* "View larger" modal */
+.pv-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(11, 17, 22, .6);
+}
+
+.pv-modal-in {
+    position: relative;
+    width: min(96vw, 1180px);
+    max-height: 92vh;
+    overflow: auto;
+    padding: 14px;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.pv-modal-x {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid rgba(11, 17, 22, .15);
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+}

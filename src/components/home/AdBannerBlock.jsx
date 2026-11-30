@@ -106,6 +106,16 @@ function Ghost({ ratio, label = "Another advertiser" }) {
 
 // Organic card (an admin group banner) that fills spare room in a row. Same shape as the ad cards, calmer look.
 function Filler({ b, placement, onOpen }) {
+    if (b.placeholder) { // seller preview: stands for one of our own product-range banners
+        return (
+            <div aria-hidden="true" className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <span className="relative block w-full bg-slate-50" style={{ height: 0, paddingTop: `${100 / RATIO[placement]}%` }}>
+                    <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-slate-400">Featured range</span>
+                </span>
+                <span className="flex min-h-[44px] items-center px-3 py-2 text-[12px] font-semibold text-slate-400">Our product range</span>
+            </div>
+        );
+    }
     const pick = pickImage(b, RATIO[placement]);
     if (!pick) return null;
     const n = Number(b.variant_count) || 0;
@@ -128,6 +138,18 @@ function Filler({ b, placement, onOpen }) {
     );
 }
 
+// Seller preview, desktop grid: a dashed card the same shape as an ad card.
+function GhostCard({ placement }) {
+    return (
+        <div aria-hidden="true" className="flex h-full flex-col overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50">
+            <span className="relative block w-full" style={{ height: 0, paddingTop: `${100 / RATIO[placement]}%` }}>
+                <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-slate-400">Another advertiser</span>
+            </span>
+            <span className="min-h-[44px]" />
+        </div>
+    );
+}
+
 /* ---------------- hero (home_hero) ---------------- */
 // Four true 16:9 tiles (2x2), or one row of two when fewer exist. Cells keep the 16:9 shape, so nothing is cropped.
 function HeroAside({ items, onOpen }) {
@@ -136,7 +158,9 @@ function HeroAside({ items, onOpen }) {
         <aside aria-label="Featured ranges" className="flex min-w-0 flex-col">
             <p className="mb-2 text-[13px] font-extrabold tracking-tight text-slate-900">Featured ranges</p>
             <div className="grid grid-cols-2 content-start gap-2.5">
-                {items.slice(0, n).map(({ b, pick }) => (
+                {items.slice(0, n).map(({ b, pick }) => !pick ? (
+                    <div key={b.group_id} aria-hidden="true" className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-[11px] font-bold text-slate-400">Featured range</div>
+                ) : (
                     <button key={b.group_id} type="button" onClick={() => onOpen?.(b)} aria-label={`${b.name}. View all variants`}
                         className={`group relative aspect-video overflow-hidden rounded-xl bg-[#F4F5F6] ${FOCUS}`}>
                         <img src={resizedImageUrl(pick.url, { width: 640 })} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
@@ -156,7 +180,9 @@ function Hero({ items, priority, preview, compact, total, columns, fillers, onFi
     const many = items.length > 1;
     const dots = Math.max(total || items.length, items.length);
     const wide = !compact && columns >= 3;
-    const asideItems = wide && !preview ? (fillers || []).map((b) => ({ b, pick: pickImage(b, 16 / 9) })).filter((x) => x.pick) : [];
+    const asideItems = !wide ? [] : preview
+        ? Array.from({ length: 4 }).map((_, i) => ({ b: { group_id: `ph${i}` }, pick: null }))
+        : (fillers || []).map((b) => ({ b, pick: pickImage(b, 16 / 9) })).filter((x) => x.pick);
     const aside = asideItems.length >= 2;
 
     const go = useCallback((i) => {
@@ -284,9 +310,12 @@ function AdCard({ item, placement, preview }) {
 
 function CardRow({ placement, items, preview, compact, ghosts, columns, fillers, onFiller }) {
     const per = PER_ROW[placement];
-    const grid = !compact && !preview && columns >= per;
+    const grid = !compact && columns >= per;
     const cols = Math.min(Math.max(columns, per), 3); // never more than 3 cards per row, each in its own true ratio
-    const fill = grid && fillers?.length ? fillers.slice(0, Math.max(0, cols - items.length)) : [];
+    const ghostN = preview ? ghosts : 0;
+    const fill = !grid ? []
+        : preview ? Array.from({ length: Math.max(0, cols - items.length - ghostN) }).map((_, i) => ({ group_id: `ph${i}`, placeholder: true }))
+            : fillers?.length ? fillers.slice(0, Math.max(0, cols - items.length)) : [];
 
     if (grid) {
         return (
@@ -294,6 +323,7 @@ function CardRow({ placement, items, preview, compact, ghosts, columns, fillers,
                 <Head title={TITLE[placement]} />
                 <div className="grid items-stretch gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                     {items.map((it) => <AdCard key={it.ad.booking_id} item={it} placement={placement} preview={preview} />)}
+                    {Array.from({ length: ghostN }).map((_, i) => <GhostCard key={`g${i}`} placement={placement} />)}
                     {fill.map((b) => <Filler key={b.group_id} b={b} placement={placement} onOpen={onFiller} />)}
                 </div>
             </>
