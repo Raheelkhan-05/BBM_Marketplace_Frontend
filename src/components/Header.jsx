@@ -3,13 +3,15 @@
 // One header for guests and signed-in users:
 //   lg+      logo | search (grows) | Deliver to | GST | cart | profile / Sign in
 //   < lg     row 1: logo (full width, nothing in front of it), cart, profile  ·  row 2: search  ·  row 3: Deliver to + GST
-//   + the category filter row (ActiveFilterBar):
+//   + the category row (ActiveFilterBar):
 //        < lg   category rail (chips, subcategory row once a category is picked) + a button for the searchable sheet.
 //               After you scroll down it shrinks to ONE compact line (current filter + clear button), and expands
 //               again when you are back near the top.
-//        lg+    "Filter: Category: X" chip while a category is selected (the sidebar on the Home page is the picker)
+//        lg+    CategoryMegaBar: "All categories" button + scrolling category bar with a hover / click mega-menu
+//               (categories on the left, subcategories on the right). It also shows the active subcategory + Clear.
+//   Other (non-Home) routes show the "Filter: Category: X" chip while a category is selected.
 // Search is ONE instance, repositioned with CSS order, so there is no duplicate autocomplete/animation.
-// Sticky; publishes its live height as --bbm-header-h (the sidebar and the feed's sticky offset use it).
+// Sticky; publishes its live height as --bbm-header-h (the feed's sticky offset and the mega panel use it).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, LogOut, Mail, Phone, Store, User, X } from "lucide-react";
@@ -23,6 +25,7 @@ import DeliverToBar from "./shipping/DeliverToBar.jsx";
 import HomeCartButton from "./home/HomeCartButton.jsx";
 import CategoryRail from "./home/CategoryRail.jsx";
 import CategorySheet from "./home/CategorySheet.jsx";
+import CategoryMegaBar from "./home/CategoryMegaBar.jsx";
 import useCategoryTree from "../hooks/useCategoryTree.js";
 import { filterLabel } from "../hooks/useCategories.js";
 
@@ -178,10 +181,11 @@ function ProfileMenu({ info, onSignOut }) {
   );
 }
 
-// Phones / tablets (< lg): the category rail + the searchable sheet. Rendered only on Home-type routes, so the
-// category tree is fetched only where it is used. Follows the seller / brand scope the page registered.
-// Collapses to a single compact line while the page is scrolled down.
-function MobileCategoryRail() {
+// Category navigation for Home-type routes. ONE category-tree fetch feeds both layouts:
+//   < lg  the category rail + the searchable sheet (unchanged), collapses to one line on scroll
+//   lg+   CategoryMegaBar (category bar + mega-menu)
+// Follows the seller / brand scope the page registered.
+function CategoryNav() {
   const {
     activeCategory, activeSubcategory, setCategoryFilter, viewScope, shopName,
   } = useHomeFilters();
@@ -207,34 +211,48 @@ function MobileCategoryRail() {
   const categories = tree.categories || [];
 
   return (
-    <div className="lg:hidden">
-      <CategoryRail
-        categories={categories}
-        loading={!!tree.loading}
-        activeCategoryId={activeCategory?.id ?? null}
-        activeSubcategoryId={activeSubcategory?.id ?? null}
-        compact={compact}
-        onSelect={setCategoryFilter}
-        onBrowse={openSheet}
-      />
-      <CategorySheet
-        open={sheetOpen}
-        onClose={closeSheet}
+    <>
+      <div className="lg:hidden">
+        <CategoryRail
+          categories={categories}
+          loading={!!tree.loading}
+          activeCategoryId={activeCategory?.id ?? null}
+          activeSubcategoryId={activeSubcategory?.id ?? null}
+          compact={compact}
+          onSelect={setCategoryFilter}
+          onBrowse={openSheet}
+        />
+        <CategorySheet
+          open={sheetOpen}
+          onClose={closeSheet}
+          categories={categories}
+          loading={!!tree.loading}
+          error={tree.error}
+          onRetry={tree.retry}
+          activeCategory={activeCategory}
+          activeSubcategory={activeSubcategory}
+          scope={scope}
+          onSelect={pickFromSheet}
+        />
+      </div>
+
+      <CategoryMegaBar
         categories={categories}
         loading={!!tree.loading}
         error={tree.error}
         onRetry={tree.retry}
         activeCategory={activeCategory}
         activeSubcategory={activeSubcategory}
+        onSelect={setCategoryFilter}
         scope={scope}
-        onSelect={pickFromSheet}
       />
-    </div>
+    </>
   );
 }
 
 // "What is filtered" chip (category, or category › subcategory). The chip's X removes the most specific
 // level first (subcategory -> back to the whole category); "Clear" removes everything.
+// Used on NON-Home routes only; Home-type routes show their state in the rail / category bar itself.
 function ActiveFilterChip({ category, subcategory, onRemoveLast, onClear, className = "" }) {
   return (
     <AnimatePresence initial={false}>
@@ -278,21 +296,18 @@ function ActiveFilterChip({ category, subcategory, onRemoveLast, onClear, classN
   );
 }
 
-// The header's category filter row.
-//   Home-type routes:  < lg -> category rail (+ sheet, compact on scroll);  lg+ -> active filter chip (the sidebar is the picker)
+// The header's category row.
+//   Home-type routes:  < lg -> category rail (+ sheet, compact on scroll);  lg+ -> category bar + mega-menu
 //   other routes:      active filter chip at every size while a category is selected
 function ActiveFilterBar({ showRail, category, subcategory, onRemoveLast, onClear }) {
+  if (showRail) return <CategoryNav />;
   return (
-    <>
-      {showRail && <MobileCategoryRail />}
-      <ActiveFilterChip
-        className={showRail ? "hidden lg:block" : ""}
-        category={category}
-        subcategory={subcategory}
-        onRemoveLast={onRemoveLast}
-        onClear={onClear}
-      />
-    </>
+    <ActiveFilterChip
+      category={category}
+      subcategory={subcategory}
+      onRemoveLast={onRemoveLast}
+      onClear={onClear}
+    />
   );
 }
 
@@ -317,7 +332,7 @@ export default function Header() {
   const headerRef = useRef(null);
   const info = accountInfo(profile, user);
 
-  // Publish live height for the sidebar / feed sticky offsets.
+  // Publish live height for the feed's sticky offset and the category panel's max height.
   useLayoutEffect(() => {
     const el = headerRef.current;
     if (!el) return undefined;

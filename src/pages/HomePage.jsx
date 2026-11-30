@@ -1,16 +1,16 @@
 // src/pages/HomePage.jsx
 //
-// Search, GST, Deliver-to, cart AND the mobile category rail live in the header. Categories live here only on lg+:
-//   lg+      sticky sidebar (CategorySidebar)
-//   < lg     the header's category rail + sheet (see Header.jsx -> ActiveFilterBar)
-// This page lays out [sidebar | feed], registers itself so the header knows results are on screen,
-// and publishes the seller / brand scope (setViewScope) so the header's rail follows it.
+// Search, GST, Deliver-to, cart AND the category navigation live in the header:
+//   lg+      CategoryMegaBar (category bar + mega-menu)
+//   < lg     the category rail + sheet
+// (see Header.jsx -> CategoryNav). This page lays out the full-width feed, registers itself so the header
+// knows results are on screen, and publishes the seller / brand scope (setViewScope) so the header's
+// category navigation follows it.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation, useSearchParams, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import HomeProductFeed from "../components/home/HomeProductFeed.jsx";
 import PromoHero from "../components/home/PromoHero.jsx";
-import CategorySidebar from "../components/home/CategorySidebar.jsx";
 import ShopHeader from "../components/home/ShopHeader.jsx";
 import { SmoothScrollProvider } from "../providers/SmoothScrollProvider";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -59,11 +59,7 @@ export default function HomePage() {
     };
 
     // ── Seller / brand scope ─────────────────────────────────────────────────
-    // The sidebar (here) and the header's rail + sheet list only what this seller / brand sells.
-    const scopeName = brandName || shopName
-        || (shopSlug
-            ? shopSlug.replace(/-\d+$/, "").split("-").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
-            : null);
+    // The header's category navigation lists only what this seller / brand sells.
     const clearScope = () => {
         if (shopParam || brandParam) { navigate("/home"); return; }
         const next = new URLSearchParams(searchParams);
@@ -89,8 +85,6 @@ export default function HomePage() {
         }
     }, [tree.categories, activeCategory, activeSubcategory, setCategoryFilter]);
 
-    const scope = scopeName ? { shopSlug, brandName, kind: brandName ? "brand" : "shop", name: scopeName, onClear: clearScope } : null;
-
     const [promoDismissed, setPromoDismissed] = useState(readPromoDismissed);
     const showPromo = !effectiveLoggedIn && !promoDismissed && searchParams.get("pinned") !== "1";
     const dismissPromo = () => { setPromoDismissed(true); writePromoDismissed(); };
@@ -105,15 +99,8 @@ export default function HomePage() {
                 {brandName ? `${brandName} products` : shopSlug ? "Seller store" : "BBM – Wholesale marketplace for verified sellers"}
             </h1>
             <SmoothScrollProvider>
-                <div className="flex items-start sm:mt-2 lg:gap-6 lg:px-6">
-                    {/* <CategorySidebar
-                        activeCategoryId={activeCategory?.id}
-                        activeSubcategoryId={activeSubcategory?.id}
-                        onSelect={setCategoryFilter}
-                        scope={scope}
-                    /> */}
-
-                    <main className="min-w-0 flex-1 px-2.5 pb-28 pt-2 sm:px-4 md:pb-20 lg:px-0">
+                <div className="sm:mt-2 lg:px-6">
+                    <main className="min-w-0 px-2.5 pb-28 pt-2 sm:px-4 md:pb-20 lg:px-0">
                         {shopSlug && <ShopHeader shopSlug={shopSlug} onClear={clearShop} onLoaded={setShopName} />}
 
                         <AnimatePresence initial={false}>
