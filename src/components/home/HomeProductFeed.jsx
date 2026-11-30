@@ -4376,7 +4376,15 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                 className="-mx-3 bg-white sm:mx-0 sm:rounded-2xl"
                 ref={listWrapRef}
             >
-                {paidAdsOn && <HomeAdsTop ads={liveAds} categoryId={category?.id || null} />}
+                {paidAdsOn && (
+                    <HomeAdsTop
+                        ads={liveAds}
+                        categoryId={category?.id || null}
+                        isPinned={pinnedNow}
+                        onTogglePin={handleToggleFollow}
+                    />
+                )}
+
                 {/* While the banner plan loads, hold its place so banners don't pop in and shove the list down. */}
                 {groupId && (
                     <GroupBannerGallery
