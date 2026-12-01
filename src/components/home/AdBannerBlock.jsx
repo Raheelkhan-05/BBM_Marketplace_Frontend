@@ -73,9 +73,9 @@ function AdLogo({ ad, size = 28 }) {
         );
     }
     return (
-        <span aria-hidden="true" style={box} className="relative block shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-black/10">
+        <span aria-hidden="true" style={box} className="relative block shrink-0 overflow-hidden rounded-full bg-white">
             <img
-                src={resizedImageUrl(src, { width: 96 })}
+                src={resizedImageUrl(src, { width: 128 })}
                 alt=""
                 loading="lazy"
                 decoding="async"
@@ -111,8 +111,8 @@ function Media({ ad, pick, width, priority, className = "", style, ratio }) {
 function Caption({ ad, preview }) {
     return (
         <div className="flex min-h-[52px] items-center justify-between gap-2 px-3 py-2">
-            <span className="flex min-w-0 items-center gap-2.5">
-                <AdLogo ad={ad} size={30} />
+            <span className="flex min-w-0 items-center gap-1">
+                <AdLogo ad={ad} size={36} />
                 <span className="flex min-w-0 flex-col leading-tight">
                     <span className="truncate text-[13px] font-bold text-slate-900">{ad.shop_name || "Seller"}</span>
                     <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
