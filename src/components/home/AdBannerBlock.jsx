@@ -52,6 +52,42 @@ function StretchLink({ preview, ad, className, children }) {
     return <Link to={adHref(ad)} rel="sponsored" aria-label={adLabel(ad)} className={`${className} ${STRETCH}`}>{children}</Link>;
 }
 
+// Shop logo for the caption. Falls back to the initial letter if there is no logo or it fails to load.
+const logoOf = (ad) =>
+    ad?.shop_logo_url || ad?.logo_url || ad?.shop_logo || ad?.creative?.logo_url || null;
+
+function AdLogo({ ad, size = 28 }) {
+    const src = logoOf(ad);
+    console.log(src);
+
+    const [failed, setFailed] = useState(false);
+    useEffect(() => { setFailed(false); }, [src]);
+
+    const box = { width: size, height: size };
+    if (!src || failed) {
+        return (
+            <span aria-hidden="true" style={box}
+                className="flex shrink-0 items-center justify-center rounded-full bg-[#FFF1E6] text-[12px] font-extrabold text-[#C44705] ring-1 ring-black/5">
+                {initialOf(ad)}
+            </span>
+        );
+    }
+    return (
+        <span aria-hidden="true" style={box} className="relative block shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-black/10">
+            <img
+                src={resizedImageUrl(src, { width: 96 })}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                draggable={false}
+                onError={() => setFailed(true)}
+                className="h-full w-full object-cover"
+            />
+        </span>
+    );
+}
+
 function Media({ ad, pick, width, priority, className = "", style, ratio }) {
     // `ratio` locks the shape with the padding technique, so a stretching grid / flex parent can never change it.
     const box = ratio ? { height: 0, paddingTop: `${100 / ratio}%`, ...style } : style;
@@ -66,20 +102,24 @@ function Media({ ad, pick, width, priority, className = "", style, ratio }) {
                 draggable={false}
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.015]"
             />
-            <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-full bg-white/90 px-2 py-[2px] text-[10px] font-bold leading-4 text-slate-600 shadow-sm ring-1 ring-black/5">
-                Sponsored
-            </span>
         </div>
     );
 }
 
-// Under every banner: who it is + one clear action.
+// Under every banner: who it is (logo + name), a clear "Sponsored" label, and one action.
+// The label lives here, never on top of the picture.
 function Caption({ ad, preview }) {
     return (
-        <div className="flex min-h-[44px] items-center justify-between gap-2 px-3 py-2">
-            <span className="flex min-w-0 items-center gap-2">
-                <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF1E6] text-[11px] font-extrabold text-[#C44705]">{initialOf(ad)}</span>
-                <span className="truncate text-[13px] font-bold text-slate-900">{ad.shop_name || "Seller"}</span>
+        <div className="flex min-h-[52px] items-center justify-between gap-2 px-3 py-2">
+            <span className="flex min-w-0 items-center gap-2.5">
+                <AdLogo ad={ad} size={30} />
+                <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="truncate text-[13px] font-bold text-slate-900">{ad.shop_name || "Seller"}</span>
+                    <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span aria-hidden="true" className="h-1 w-1 rounded-full bg-slate-300" />
+                        Sponsored
+                    </span>
+                </span>
             </span>
             <StretchLink preview={preview} ad={ad} className={`inline-flex shrink-0 items-center gap-0.5 rounded text-[12px] font-extrabold text-[#C44705] ${FOCUS}`}>
                 {adCta(ad)} <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.8} />
@@ -196,22 +236,33 @@ function Hero({ items, priority, preview, compact, total, columns, fillers, onFi
     const [idx, setIdx] = useState(0);
     const paused = useRef(false);
     const many = items.length > 1;
+    const loop = many && !preview;                 // clone of slide 1 at the end, only for the live carousel
+    const slides = loop ? [...items, items[0]] : items;
     const dots = Math.max(total || items.length, items.length);
     const wide = !compact && columns >= 3;
+    // (asideItems / aside lines stay exactly as they are)
+
     const asideItems = !wide ? [] : preview
         ? Array.from({ length: 4 }).map((_, i) => ({ b: { group_id: `ph${i}` }, pick: null }))
         : (fillers || []).map((b) => ({ b, pick: pickImage(b, 16 / 9) })).filter((x) => x.pick);
     const aside = asideItems.length >= 2;
 
-    const go = useCallback((i) => {
+    const go = useCallback((i, behavior = "smooth") => {
         const el = scroller.current;
-        if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+        if (el) el.scrollTo({ left: i * el.clientWidth, behavior });
     }, []);
 
     const onScroll = () => {
         const el = scroller.current;
         if (!el || !el.clientWidth) return;
-        const i = Math.round(el.scrollLeft / el.clientWidth);
+        const raw = Math.round(el.scrollLeft / el.clientWidth);
+        // Landed on the clone: jump back to the real first slide instantly (identical picture, so nothing is seen).
+        if (loop && el.scrollLeft >= items.length * el.clientWidth - 1) {
+            el.scrollTo({ left: 0, behavior: "instant" });
+            setIdx(0);
+            return;
+        }
+        const i = raw % items.length;
         setIdx((cur) => (cur === i ? cur : i));
     };
 
@@ -221,15 +272,26 @@ function Hero({ items, priority, preview, compact, total, columns, fillers, onFi
         const t = setInterval(() => {
             if (paused.current || document.visibilityState !== "visible") return;
             const el = scroller.current;
-            if (!el) return;
-            go((Math.round(el.scrollLeft / (el.clientWidth || 1)) + 1) % items.length);
+            if (!el || !el.clientWidth) return;
+            go(Math.round(el.scrollLeft / el.clientWidth) + 1); // always one step to the right, never back
         }, AUTOPLAY_MS);
         return () => clearInterval(t);
-    }, [many, preview, items.length, go]);
+    }, [many, preview, go]);
 
-    useEffect(() => { if (idx >= items.length) { setIdx(0); scroller.current?.scrollTo({ left: 0 }); } }, [items.length, idx]);
+    useEffect(() => { if (idx >= items.length) { setIdx(0); scroller.current?.scrollTo({ left: 0, behavior: "instant" }); } }, [items.length, idx]);
 
-    const step = (d) => go((idx + d + items.length) % items.length);
+    const step = (d) => {
+        const el = scroller.current;
+        if (!el) return;
+        if (d > 0) { go(Math.round(el.scrollLeft / (el.clientWidth || 1)) + 1); return; }
+        // "Previous" on the first ad: hop (unseen) to the clone, then slide one step to the last real ad.
+        if (idx === 0 && loop) {
+            go(items.length, "instant");
+            requestAnimationFrame(() => go(items.length - 1));
+            return;
+        }
+        go(Math.max(idx - 1, 0));
+    };
     const mediaStyle = wide ? { height: "var(--h)" } : { aspectRatio: "16 / 9" };
 
     const card = (
@@ -249,12 +311,22 @@ function Hero({ items, priority, preview, compact, total, columns, fillers, onFi
                 className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 aria-roledescription={many ? "carousel" : undefined}
             >
-                {items.map((it, i) => (
-                    <div key={it.ad.booking_id} className="relative w-full shrink-0 snap-center" role={many ? "group" : undefined} aria-label={many ? `Ad ${i + 1} of ${items.length}` : undefined}>
-                        <Media ad={it.ad} pick={it.pick} width={1280} priority={priority && i === 0} style={mediaStyle} />
-                        <Caption ad={it.ad} preview={preview} />
-                    </div>
-                ))}
+                {slides.map((it, i) => {
+                    const isClone = loop && i === items.length;
+                    return (
+                        <div
+                            key={isClone ? `${it.ad.booking_id}-clone` : it.ad.booking_id}
+                            className="relative w-full shrink-0 snap-center"
+                            role={many ? "group" : undefined}
+                            aria-label={many ? `Ad ${(i % items.length) + 1} of ${items.length}` : undefined}
+                            aria-hidden={isClone ? true : undefined}
+                            inert={isClone ? true : undefined}   // the clone can't be tabbed to or clicked
+                        >
+                            <Media ad={it.ad} pick={it.pick} width={1280} priority={priority && i === 0} style={mediaStyle} />
+                            <Caption ad={it.ad} preview={preview} />
+                        </div>
+                    );
+                })}
             </div>
 
             {/* dots + arrows float over the picture, above the stretched link */}
@@ -372,6 +444,7 @@ function CardRow({ placement, items, preview, compact, ghosts, columns, fillers,
 /* ---------------- block ---------------- */
 export default function AdBannerBlock({ placement, ads, priority = false, preview = false, compact = false, lanes, ghosts = 0, columns = 1, fillers = null, onFiller }) {
     const ratio = RATIO[placement];
+    console.log("AD PAYLOAD", ads);
     if (!ratio) return null;
     const items = (ads || [])
         .map((ad) => ({ ad, pick: pickImage({ images: ad.creative?.images || {} }, ratio) }))
