@@ -113,10 +113,10 @@ function Caption({ ad, preview }) {
         <div className="flex min-h-[52px] items-center justify-between gap-2 px-3 py-2">
             <span className="flex min-w-0 items-center gap-1">
                 <AdLogo ad={ad} size={36} />
-                <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-[13px] font-bold text-slate-900">{ad.shop_name || "Seller"}</span>
-                    <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        <span aria-hidden="true" className="h-1 w-1 rounded-full bg-slate-300" />
+                <span className="flex min-w-0 flex-col justify-center leading-none">
+                    <span className="truncate text-[13px] font-bold leading-[1.1] text-slate-900">{ad.shop_name || "Seller"}</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase leading-none tracking-wide text-slate-400">
+                        <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-slate-300" />
                         Sponsored
                     </span>
                 </span>
@@ -334,10 +334,10 @@ function Hero({ items, priority, preview, compact, total, columns, fillers, onFi
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-20" style={mediaStyle}>
                     {!preview && !compact && many && (
                         <>
-                            <button type="button" aria-label="Previous ad" onClick={() => step(-1)} className={`pointer-events-auto absolute left-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md ring-1 ring-black/5 transition hover:bg-white md:flex ${FOCUS}`}>
+                            <button type="button" aria-label="Previous ad" onClick={() => step(-1)} className={`pointer-events-auto absolute left-2 top-1/2 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md ring-1 ring-black/5 transition hover:bg-white md:flex ${FOCUS}`}>
                                 <ChevronLeft className="h-5 w-5" strokeWidth={2.4} />
                             </button>
-                            <button type="button" aria-label="Next ad" onClick={() => step(1)} className={`pointer-events-auto absolute right-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md ring-1 ring-black/5 transition hover:bg-white md:flex ${FOCUS}`}>
+                            <button type="button" aria-label="Next ad" onClick={() => step(1)} className={`pointer-events-auto absolute right-2 top-1/2 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md ring-1 ring-black/5 transition hover:bg-white md:flex ${FOCUS}`}>
                                 <ChevronRight className="h-5 w-5" strokeWidth={2.4} />
                             </button>
                         </>
