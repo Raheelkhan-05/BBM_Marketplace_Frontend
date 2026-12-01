@@ -1,79 +1,40 @@
 // AdPlacementPreview.jsx — shows the seller WHERE an ad lands on the Home page and what it will look like.
-//   placementLabel(p)     one clear name + one clear "how many" line per placement
-//   placementPosition(p)  where it appears, on phone AND desktop
 //   <PlacementMap>        small page wireframe with the placement highlighted
 //   <AdPlacementPreview>  Home page preview with a Phone / Desktop switch (banners), phone only (product shelves)
+// All wording comes from placementCopy.js (plain, simple English).
 //
 // How each placement really looks on Home (this must match components/home/AdBannerBlock.jsx):
 //   Banner  home_hero   ROTATING CAROUSEL, up to 3 advertisers, one at a time.
-//                       phone: full width.  desktop: banner at a fixed height beside a "Featured ranges" panel.
 //   Banner  home_duo    2 paid banners per row (4:3).
-//                       phone: swipe row.   desktop: row of 3 cards = 2 ads + 1 of our own product-range banners.
 //   Banner  home_strip  3 paid banners per row (1:1).
-//                       phone: swipe row.   desktop: row of 3 square cards.
 //   Product "Deal of the Day"   N PAID SEATS (N = lanes). Top shelf, every paid card highlighted.
 //   Product "Sponsored product" UNLIMITED sellers; sponsored cards lead the Featured picks shelf, highest bid first.
 // Every banner is shown IN FULL (never cropped) and labelled "Sponsored".
-// Banners are drawn by the real Home component (AdBannerBlock in preview mode); product cards mirror HomeShelves.
 // Placeholders are wireframe lines and crossed boxes, never skeleton blobs: nothing here looks like it is loading.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Package, Flame, Smartphone, Monitor, Maximize2, X } from "lucide-react";
 import AdBannerBlock, { PER_ROW } from "../../home/AdBannerBlock.jsx";
 import { SHAPE_BY_KEY } from "../../home/bannerShapes.js";
 import { resizedImageUrl } from "../../../utils/imageUrl";
+import { lanesOf, productMode, kindOf as hiOf, placementLabel, placementPosition } from "./placementCopy.js";
 import "./ad-preview.css";
 import "./ad-preview-desktop.css";
 
-export const lanesOf = (p) => Math.max(1, Number(p?.lanes) || 1);
+// Re-exported so existing imports from this file keep working.
+export { lanesOf, productMode, placementLabel, placementPosition };
 
-// "deal" = limited paid seats in the top shelf. "featured" = open, bid-ordered sponsored cards.
-export function productMode(p) {
-    if (p?.kind !== "product") return null;
-    const id = `${p.key || ""} ${p.name || ""}`.toLowerCase();
-    return id.includes("deal") ? "deal" : "featured";
-}
-
-const hiOf = (p) => {
-    if (p?.key === "home_hero") return "hero";
-    if (p?.key === "home_duo") return "duo";
-    if (p?.key === "home_strip") return "strip";
-    const m = productMode(p);
-    if (m === "deal") return "deal";
-    if (m === "featured") return "shelf";
-    return "hero";
-};
 const isBannerHi = (hi) => hi === "hero" || hi === "duo" || hi === "strip";
-
-export function placementLabel(p) {
-    const hi = hiOf(p);
-    const n = lanesOf(p);
-    if (hi === "hero") return { kind: "Banner", name: "Home hero banner", count: `Rotating carousel: up to ${Math.max(n, 3)} advertisers, 1 banner shown at a time`, exclusive: false };
-    if (hi === "duo") return { kind: "Banner", name: "Home spotlight pair", count: "2 paid banners per row", exclusive: false };
-    if (hi === "strip") return { kind: "Banner", name: "Home square tiles", count: "3 paid banners per row", exclusive: false };
-    if (hi === "deal") return { kind: "Product", name: p?.name || "Deal of the Day", count: `${n} paid seat${n > 1 ? "s" : ""} in the top shelf`, exclusive: false };
-    return { kind: "Product", name: p?.name || "Sponsored product", count: p?.biddable ? "Open to all sellers · highest bid shown first" : "Open to all sellers", exclusive: false };
-}
-
-export function placementPosition(p) {
-    const hi = hiOf(p);
-    const n = lanesOf(p);
-    if (hi === "hero") return { title: "Top of the Home page", where: `The first thing every buyer sees, above all products. Up to ${Math.max(n, 3)} advertisers rotate here; buyers see one banner at a time. On phones it is full width. On desktop it sits next to a “Featured ranges” panel, so products stay in view.` };
-    if (hi === "duo") return { title: "Spotlight, after the first products", where: "Two paid banners share one row, after buyers scroll past the first few rows of products. You get one of the two. On phones buyers swipe between the cards; on desktop one of our own product ranges completes the row." };
-    if (hi === "strip") return { title: "Square tiles, further down", where: "Three paid square banners share one row, after the second batch of products. You get one of the three. On phones buyers swipe through the tiles." };
-    if (hi === "deal") return { title: "Deal of the Day, the top shelf on Home", where: `The shelf placed where most buyers look. There are ${n} paid seat${n > 1 ? "s" : ""}: every paid card gets an orange border and a “Deal of the Day” badge, and organic deals fill the rest of the shelf.` };
-    return { title: "Featured picks shelf", where: `Any number of sellers can book this. Sponsored cards lead the shelf with a “Sponsored” label, then organic picks follow.${p?.biddable ? " Cards are ordered by bid: the seller who pays the most extra per hour is shown first." : ""}` };
-}
 
 /* ---------------- wireframe map ---------------- */
 const MAP = [
-    { k: "head", h: 9 }, { k: "hero", h: 28, t: "Hero carousel" }, { k: "deal", h: 22, t: "Deal of the Day" }, { k: "shelf", h: 18, t: "Featured picks" },
-    { k: "rows", h: 22 }, { k: "duo", h: 22, t: "Spotlight pair" }, { k: "rows", h: 18 }, { k: "strip", h: 14, t: "Square tiles" },
+    { k: "head", h: 9 }, { k: "hero", h: 28, t: "Top banner" }, { k: "deal", h: 22, t: "Deal of the Day" }, { k: "shelf", h: 18, t: "Featured list" },
+    { k: "rows", h: 22 }, { k: "duo", h: 22, t: "Two banners" }, { k: "rows", h: 18 }, { k: "strip", h: 14, t: "Small banners" },
 ];
 
 export function PlacementMap({ placement, small = false }) {
     const hi = hiOf(placement);
     return (
-        <div className={`pv-map${small ? " small" : ""}`} role="img" aria-label={`Wireframe of the Home page. Your ad: ${placementPosition(placement).title}`}>
+        <div className={`pv-map${small ? " small" : ""}`} role="img" aria-label={`Drawing of the Home page. Your ad shows here: ${placementPosition(placement).title}`}>
             {MAP.map((b, i) => {
                 const on = b.k === hi;
                 return (
@@ -129,13 +90,13 @@ function BannerEmpty({ placement }) {
     return (
         <>
             <div className="pv-empty-row">
-                <div className="pv-empty" style={{ aspectRatio: String(ratio) }}><span>{cells > 1 ? "Your banner" : "Upload your banner and it appears here"}</span></div>
-                {Array.from({ length: cells - 1 }).map((_, i) => <div key={i} className="pv-empty ghost" style={{ aspectRatio: String(ratio) }}><span>Another advertiser</span></div>)}
+                <div className="pv-empty" style={{ aspectRatio: String(ratio) }}><span>{cells > 1 ? "Your banner" : "Add your picture and it will show here"}</span></div>
+                {Array.from({ length: cells - 1 }).map((_, i) => <div key={i} className="pv-empty ghost" style={{ aspectRatio: String(ratio) }}><span>Another shop</span></div>)}
             </div>
             {isHero && (
                 <>
                     <div className="pv-dots" aria-hidden="true">{Array.from({ length: dots }).map((_, i) => <i key={i} className={i === 0 ? "on" : ""} />)}</div>
-                    <p className="pv-dots-note">Ad 1 of {dots} · rotates automatically</p>
+                    <p className="pv-dots-note">Banner 1 of {dots} · changes by itself</p>
                 </>
             )}
         </>
@@ -148,13 +109,13 @@ function DeskEmpty({ placement }) {
     const ratio = SHAPE_BY_KEY[key]?.ratio || 16 / 9;
     const cells = PER_ROW[placement.key] || 1;
     if (placement.key === "home_hero") {
-        return <div className="pv-empty" style={{ aspectRatio: "16 / 9", width: "min(100%, 560px)" }}><span>Upload your banner and it appears here</span></div>;
+        return <div className="pv-empty" style={{ aspectRatio: "16 / 9", width: "min(100%, 560px)" }}><span>Add your picture and it will show here</span></div>;
     }
     return (
         <div className="pv-drow">
             {[0, 1, 2].map((i) => (
                 <div key={i} className={`pv-empty${i === 0 ? "" : " ghost"}`} style={{ aspectRatio: String(ratio) }}>
-                    <span>{i === 0 ? "Your banner" : i < cells ? "Another advertiser" : "Featured range"}</span>
+                    <span>{i === 0 ? "Your banner" : i < cells ? "Another shop" : "BBM banner"}</span>
                 </div>
             ))}
         </div>
@@ -163,12 +124,12 @@ function DeskEmpty({ placement }) {
 
 function priceOf(picked) {
     const basis = Number(picked.masterPackSize) >= 1 ? "master pack" : "pack";
-    return Number(picked.price) > 0 ? <>₹{Number(picked.price).toLocaleString("en-IN")}<small> / {basis} incl. GST</small></> : null;
+    return Number(picked.price) > 0 ? <>₹{Number(picked.price).toLocaleString("en-IN")}<small> / {basis} with GST</small></> : null;
 }
 
 /* The seller's own product card. Same size in both shelves; the Deal of the Day one is highlighted (mirrors HomeShelves). */
 function ProductCard({ picked, deal = false }) {
-    if (!picked) return <div className="pv-card empty"><Package size={20} aria-hidden="true" /><span>Pick a product to see your card</span></div>;
+    if (!picked) return <div className="pv-card empty"><Package size={20} aria-hidden="true" /><span>Choose a product to see your card</span></div>;
     const price = priceOf(picked);
     return (
         <div className={`pv-card real${deal ? " deal" : ""}`}>
@@ -239,7 +200,7 @@ function DeskScreen({ hi, placement, banner }) {
             <div className="pv-dbody">
                 {hi === "hero" && (
                     <>
-                        <Slot label="Your ad · top of page · rotating carousel">{banner}</Slot>
+                        <Slot label="Your banner is here · top of the page">{banner}</Slot>
                         <div className="pv-shelf">
                             <p className="pv-shelf-h">Deal of the Day</p>
                             <div className="pv-cards">{Array.from({ length: 6 }).map((_, i) => <DummyCard key={i} />)}</div>
@@ -251,15 +212,15 @@ function DeskScreen({ hi, placement, banner }) {
                     <>
                         <DeskRows n={2} />
                         <Gap text="first few product rows" />
-                        <Slot label="Your ad · spotlight pair · 2 paid banners per row">{banner}</Slot>
+                        <Slot label="Your banner is here · 2 banners in one row">{banner}</Slot>
                         <DeskRows n={1} />
                     </>
                 )}
                 {hi === "strip" && (
                     <>
                         <DeskRows n={2} />
-                        <Gap text="first two batches of products" />
-                        <Slot label="Your ad · square tiles · 3 paid banners per row">{banner}</Slot>
+                        <Gap text="more product rows" />
+                        <Slot label="Your banner is here · 3 banners in one row">{banner}</Slot>
                         <DeskRows n={1} />
                     </>
                 )}
@@ -313,7 +274,7 @@ export default function AdPlacementPreview({ placement, creative, shopName, pick
     return (
         <figure className="pv-wrap">
             <figcaption className="pv-cap">
-                <b>Live preview · {lab.kind}: {lab.name}</b>
+                <b>How your ad will look: {lab.name}</b>
                 <span>{pos.title}</span>
                 <em className={`pv-share${lab.exclusive ? "" : " on"}`}>{lab.count}</em>
             </figcaption>
@@ -322,9 +283,9 @@ export default function AdPlacementPreview({ placement, creative, shopName, pick
                 <div className="pv-toggle-row">
                     <div className="pv-toggle" role="group" aria-label="Preview device">
                         <button type="button" aria-pressed={view === "phone"} onClick={() => setView("phone")}><Smartphone size={14} aria-hidden="true" /> Phone</button>
-                        <button type="button" aria-pressed={view === "desktop"} onClick={() => setView("desktop")}><Monitor size={14} aria-hidden="true" /> Desktop</button>
+                        <button type="button" aria-pressed={view === "desktop"} onClick={() => setView("desktop")}><Monitor size={14} aria-hidden="true" /> Computer</button>
                     </div>
-                    {desktop && <button type="button" className="pv-big" onClick={() => setBig(true)}><Maximize2 size={13} aria-hidden="true" /> View larger</button>}
+                    {desktop && <button type="button" className="pv-big" onClick={() => setBig(true)}><Maximize2 size={13} aria-hidden="true" /> Make bigger</button>}
                 </div>
             )}
 
@@ -336,11 +297,11 @@ export default function AdPlacementPreview({ placement, creative, shopName, pick
                         <div className="pv-top"><Ln w="100%" style={{ height: 6 }} /><Pill h={26} /></div>
                         <div className="pv-chips">{[0, 1, 2, 3, 4].map((i) => <Pill key={i} w={52} />)}</div>
 
-                        {hi === "hero" && <Slot label="Your ad · top of page · rotating carousel">{yourBanner}</Slot>}
+                        {hi === "hero" && <Slot label="Your banner is here · top of the page">{yourBanner}</Slot>}
                         {hi !== "hero" && <Ph h={84} r={14} />}
 
                         {hi === "deal" && (
-                            <Slot label={`Your ad · Deal of the Day · ${lanes} paid seat${lanes > 1 ? "s" : ""}`}>
+                            <Slot label="Your product is here · Deal of the Day">
                                 <div className="pv-dealband">
                                     <p className="pv-shelf-h"><Flame size={13} aria-hidden="true" /> Deal of the Day</p>
                                     <div className="pv-cards scroll">
@@ -348,18 +309,18 @@ export default function AdPlacementPreview({ placement, creative, shopName, pick
                                         {Array.from({ length: seats - 1 }).map((_, i) => <GhostCard key={i} deal label={`Seat ${i + 2}`} />)}
                                         {[0, 1].map((i) => <DummyCard key={`d${i}`} />)}
                                     </div>
-                                    <div className="pv-seats" role="img" aria-label={`${lanes} paid seats, one of them yours`}>
+                                    <div className="pv-seats" role="img" aria-label={`${lanes} seats, one of them is yours`}>
                                         {Array.from({ length: seats }).map((_, i) => <span key={i} className={i === 0 ? "you" : ""}>{i === 0 ? "You" : i + 1}</span>)}
                                     </div>
                                 </div>
-                                <p className="pv-row-note">{lanes} paid seat{lanes > 1 ? "s" : ""} on this shelf. Yours is one of them and the other seats go to other sellers. Organic deals fill the rest of the shelf.</p>
+                                <p className="pv-row-note">Only {lanes} seat{lanes > 1 ? "s" : ""} on this shelf. You get one. The other seats go to other sellers.</p>
                             </Slot>
                         )}
                         {hi === "shelf" && (
                             <>
                                 <ShelfDummy title="Deal of the Day" />
-                                <Slot label="Your ad · Featured picks · open to all sellers">
-                                    <p className="pv-shelf-h">Featured picks</p>
+                                <Slot label="Your product is here · Featured list">
+                                    <p className="pv-shelf-h">Featured</p>
                                     <div className="pv-cards">
                                         {Array.from({ length: before }).map((_, i) => <GhostCard key={`b${i}`} />)}
                                         <ProductCard picked={picked} />
@@ -367,20 +328,20 @@ export default function AdPlacementPreview({ placement, creative, shopName, pick
                                     </div>
                                     <p className="pv-row-note">
                                         {placement.biddable
-                                            ? (rank ? `At your bid you are #${rank}. Highest bid is first, and any number of sellers can join.` : "Highest bid is shown first; raise your bid to move left. Any number of sellers can join.")
-                                            : "Any number of sellers can join; organic picks follow the sponsored cards."}
+                                            ? (rank ? `With your extra money you are #${rank}. The seller who adds the most money is shown first. Any seller can join.` : "The seller who adds the most money per hour is shown first. Add more money to move to the left.")
+                                            : "Any seller can join. Normal products come after the sponsored ones."}
                                     </p>
                                 </Slot>
                             </>
                         )}
 
                         {hi === "hero" && <ShelfDummy title="Deal of the Day" />}
-                        {hi === "deal" && <ShelfDummy title="Featured picks" />}
+                        {hi === "deal" && <ShelfDummy title="Featured" />}
 
                         {hi === "duo" && <><Gap text="first few product rows" /><Rows n={1} /></>}
-                        {hi === "strip" && <><Gap text="first two batches of products" /><Rows n={1} /></>}
-                        {hi === "duo" && <Slot label="Your ad · spotlight pair · swipe row">{yourBanner}</Slot>}
-                        {hi === "strip" && <Slot label="Your ad · square tiles · swipe row">{yourBanner}</Slot>}
+                        {hi === "strip" && <><Gap text="more product rows" /><Rows n={1} /></>}
+                        {hi === "duo" && <Slot label="Your banner is here · swipe row">{yourBanner}</Slot>}
+                        {hi === "strip" && <Slot label="Your banner is here · swipe row">{yourBanner}</Slot>}
 
                         <Rows n={hi === "shelf" || hi === "deal" ? 2 : 1} />
                     </div>
@@ -390,12 +351,12 @@ export default function AdPlacementPreview({ placement, creative, shopName, pick
 
             <p className="pv-note">
                 {desktop
-                    ? "Desktop view, drawn smaller. Your banner is shown in full and labelled “Sponsored”. Dashed slots are other advertisers; “Featured range” is one of our own product banners. Lines and crossed boxes are placeholder products."
-                    : "Phone view. Your banner is shown in full and labelled “Sponsored”. Dashed slots are other advertisers. Lines and crossed boxes are placeholder products; buyers see the live catalogue."}
+                    ? "Computer view, drawn smaller. “Sponsored” means it is a paid ad. Dashed boxes are other shops. “BBM banner” is our own banner. Lines and crossed boxes stand for products."
+                    : "Phone view. “Sponsored” means it is a paid ad. Dashed boxes are other shops. Lines and crossed boxes stand for products. Buyers see the real products."}
             </p>
 
             {big && (
-                <div className="pv-modal" role="dialog" aria-modal="true" aria-label="Desktop preview" onClick={() => setBig(false)}>
+                <div className="pv-modal" role="dialog" aria-modal="true" aria-label="Computer preview" onClick={() => setBig(false)}>
                     <div className="pv-modal-in" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="pv-modal-x" aria-label="Close preview" onClick={() => setBig(false)}><X size={18} /></button>
                         <ScaledDesktop><DeskScreen hi={hi} placement={placement} banner={deskBanner} /></ScaledDesktop>

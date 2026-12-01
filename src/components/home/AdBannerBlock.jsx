@@ -7,7 +7,8 @@
 //
 //   home_hero  (16:9, one at a time, rotating)
 //       phone / tablet  full-width card
-//       desktop (3+ feed columns)  banner at a fixed comfortable height (~250-350px) + "Shop by category" panel beside it
+//       desktop (3+ feed columns)  banner at a fixed comfortable height (~250-350px) + "Featured ranges" panel beside it
+//                                  (always a 2 x 2 grid of true 16:9 tiles, or one row of two when fewer exist)
 //   home_duo   (4:3, 2 ads)   home_strip (1:1, 3 ads)
 //       phone  swipe row with big cards (next one peeks), so text stays readable
 //       wide   grid that matches the feed's column count: ads first, organic tiles fill the remaining cells
@@ -17,7 +18,7 @@
 // `preview` + `compact` (seller live preview) render non-clickable phone-layout cards with dashed "another advertiser" slots.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { resizedImageUrl } from "../../utils/imageUrl";
 import { pickImage } from "./bannerShapes.js";
 
@@ -151,23 +152,40 @@ function GhostCard({ placement }) {
 }
 
 /* ---------------- hero (home_hero) ---------------- */
-// Four true 16:9 tiles (2x2), or one row of two when fewer exist. Cells keep the 16:9 shape, so nothing is cropped.
+// "Featured ranges": ALWAYS a 2-column grid of true 16:9 tiles. 4 tiles = 2 x 2, fewer = one row of two.
+// The columns are set inline and each tile locks its own 16:9 shape (padding technique), so no stylesheet rule and
+// no stretching grid/flex parent can ever turn this into one column or change a tile's shape. The real Home and the
+// seller's live preview both render exactly this component.
+const TILE_PAD = `${(100 * 9) / 16}%`; // 16:9 -> 56.25%
+const ASIDE_GRID = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, alignContent: "start", width: "100%" };
+
+function AsideTile({ b, pick, onOpen }) {
+    if (!pick) { // placeholder (seller preview, or a range without a usable image)
+        return (
+            <div aria-hidden="true" className="relative block w-full min-w-0 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50" style={{ height: 0, paddingTop: TILE_PAD }}>
+                <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-slate-400">Featured range</span>
+            </div>
+        );
+    }
+    return (
+        <button type="button" onClick={() => onOpen?.(b)} aria-label={`${b.name}. View all variants`}
+            className={`group block w-full min-w-0 overflow-hidden rounded-xl bg-[#F4F5F6] p-0 text-left ${FOCUS}`}>
+            <span className="relative block w-full overflow-hidden" style={{ height: 0, paddingTop: TILE_PAD }}>
+                <img src={resizedImageUrl(pick.url, { width: 640 })} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pb-2 pt-7 text-left text-[12.5px] font-bold leading-snug text-white" style={clamp(1)}>{b.name}</span>
+            </span>
+        </button>
+    );
+}
+
 function HeroAside({ items, onOpen }) {
     const n = items.length >= 4 ? 4 : 2;
     return (
         <aside aria-label="Featured ranges" className="flex min-w-0 flex-col">
             <p className="mb-2 text-[13px] font-extrabold tracking-tight text-slate-900">Featured ranges</p>
-            <div className="grid grid-cols-2 content-start gap-2.5">
-                {items.slice(0, n).map(({ b, pick }) => !pick ? (
-                    <div key={b.group_id} aria-hidden="true" className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-[11px] font-bold text-slate-400">Featured range</div>
-                ) : (
-                    <button key={b.group_id} type="button" onClick={() => onOpen?.(b)} aria-label={`${b.name}. View all variants`}
-                        className={`group relative aspect-video overflow-hidden rounded-xl bg-[#F4F5F6] ${FOCUS}`}>
-                        <img src={resizedImageUrl(pick.url, { width: 640 })} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
-                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pb-2 pt-7 text-left text-[12.5px] font-bold leading-snug text-white" style={clamp(1)}>{b.name}</span>
-                    </button>
-                ))}
+            <div style={ASIDE_GRID}>
+                {items.slice(0, n).map(({ b, pick }) => <AsideTile key={b.group_id} b={b} pick={pick} onOpen={onOpen} />)}
             </div>
         </aside>
     );
@@ -274,7 +292,7 @@ function Hero({ items, priority, preview, compact, total, columns, fillers, onFi
     return (
         <div>
             {wide ? (
-                <div style={{ containerType: "inline-size" }}>
+                <div style={{ containerType: "inline-size", width: "100%" }}>
                     {/* With the side panel, the hero height is tied to the width so the banner and the 2x2 of 16:9 tiles end together. */}
                     <div className="grid items-start gap-4" style={{ "--h": aside ? "clamp(240px, calc(28cqw - 10px), 400px)" : HERO_H, gridTemplateColumns: aside ? "calc(var(--h) * 16 / 9) minmax(0, 1fr)" : "minmax(0, 1fr)" }}>
                         {card}

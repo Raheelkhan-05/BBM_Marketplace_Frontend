@@ -1,0 +1,612 @@
+/* grow-ads-promote.css — Promote screens, built on the --ad-* tokens from grow-ads.css. Prefixed ps-. */
+
+/* ---------- shared: section header with a number, and the expander ---------- */
+.ps-sec-h {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+
+.ps-sec-h>div {
+    flex: 1;
+    min-width: 0;
+}
+
+.ps-sec-h h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.ps-sec-h p {
+    margin: 2px 0 0;
+    font-size: .82rem;
+    line-height: 1.4;
+    color: var(--ad-mute);
+}
+
+.ps-n {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ad-pri);
+    color: #fff;
+    font-size: .8rem;
+    font-weight: 800;
+}
+
+.ps-exp {
+    border: 1px solid var(--ad-hair);
+    border-radius: 14px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.ps-exp>summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: .9rem;
+    font-weight: 700;
+    color: var(--ad-ink);
+    cursor: pointer;
+}
+
+.ps-exp>summary::-webkit-details-marker {
+    display: none;
+}
+
+.ps-exp>summary:focus-visible {
+    outline: 2px solid var(--ad-teal);
+    outline-offset: -2px;
+}
+
+.ps-exp>summary>span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ps-exp .ps-chev {
+    flex: none;
+    color: var(--ad-mute);
+    transition: transform .2s;
+}
+
+.ps-exp[open]>summary .ps-chev {
+    transform: rotate(180deg);
+}
+
+.ps-exp-body {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--ad-hair2);
+}
+
+.ps-exp-body ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 6px;
+    font-size: .86rem;
+    line-height: 1.45;
+    color: var(--ad-body);
+}
+
+/* ---------- Promote home ---------- */
+.ps-how {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 22px;
+    padding: 14px;
+    border: 1px solid var(--ad-hair);
+    border-radius: var(--ad-r);
+    background: #fff;
+}
+
+.ps-how ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ps-how li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.ps-num {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ad-tint);
+    color: var(--ad-pri);
+    font-size: .8rem;
+    font-weight: 800;
+}
+
+.ps-how b {
+    display: block;
+    font-size: .9rem;
+    line-height: 1.3;
+}
+
+.ps-how li span span {
+    display: block;
+    margin-top: 2px;
+    font-size: .8rem;
+    line-height: 1.4;
+    color: var(--ad-mute);
+}
+
+@media (max-width: 720px) {
+    .ps-how ol {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+}
+
+.ps-group {
+    margin: 0 0 26px;
+}
+
+.ps-group-h {
+    margin: 0 0 12px;
+}
+
+.ps-group-h h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -.01em;
+}
+
+.ps-group-h p {
+    margin: 3px 0 0;
+    font-size: .86rem;
+    line-height: 1.45;
+    color: var(--ad-mute);
+}
+
+.ps-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+.ps-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--ad-hair);
+    border-radius: var(--ad-r);
+    background: #fff;
+}
+
+.ps-card-main {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.ps-card-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ps-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.25;
+}
+
+.ps-badge {
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: var(--ad-tint);
+    color: var(--ad-pri);
+    font-size: .7rem;
+    font-weight: 800;
+}
+
+.ps-tag {
+    margin: 6px 0 0;
+    font-size: .86rem;
+    line-height: 1.45;
+    color: var(--ad-body);
+}
+
+.ps-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ps-chips li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: var(--ad-soft);
+    color: var(--ad-body);
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+.ps-chips svg {
+    color: var(--ad-mute);
+    flex: none;
+}
+
+.ps-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--ad-hair2);
+}
+
+.ps-price {
+    margin: 0;
+    font-size: .8rem;
+    color: var(--ad-mute);
+    line-height: 1.2;
+}
+
+.ps-price b {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--ad-ink);
+}
+
+/* ---------- Step 1: date and time ---------- */
+.ps-slot {
+    display: grid;
+    gap: 12px;
+}
+
+.ps-slot .ad-card {
+    margin-top: 0;
+}
+
+.ps-pgroup {
+    margin-top: 14px;
+}
+
+.ps-pgroup h4 {
+    margin: 0 0 6px;
+    font-size: .74rem;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ad-mute);
+}
+
+.ps-hours {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+    transition: opacity .15s;
+}
+
+.ps-hours.is-loading {
+    opacity: .55;
+}
+
+.ps-hr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 56px;
+    padding: 8px 4px;
+    border: 1px solid var(--ad-hair);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ad-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ps-hr b {
+    font-size: .9rem;
+}
+
+.ps-hr small {
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--ad-mute);
+}
+
+.ps-hr i {
+    font-style: normal;
+    font-size: .66rem;
+    color: var(--ad-mute);
+}
+
+.ps-hr.hot {
+    background: var(--ad-warn-bg);
+    border-color: rgba(217, 154, 31, .35);
+}
+
+.ps-hr.hot small {
+    color: var(--ad-warn);
+}
+
+.ps-hr.in {
+    background: var(--ad-tint);
+    border-color: rgba(11, 114, 133, .35);
+}
+
+.ps-hr.sel {
+    background: var(--ad-pri);
+    border-color: var(--ad-pri);
+    color: #fff;
+}
+
+.ps-hr.sel small,
+.ps-hr.sel i {
+    color: rgba(255, 255, 255, .85);
+}
+
+.ps-hr:disabled {
+    background: var(--ad-soft);
+    border-color: transparent;
+    color: #9AA5AD;
+    cursor: not-allowed;
+}
+
+.ps-hr:disabled small {
+    color: #9AA5AD;
+}
+
+.ps-hr:focus-visible {
+    outline: 2px solid var(--ad-teal);
+    outline-offset: 2px;
+}
+
+.ps-hr-sk {
+    display: block;
+    height: 56px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #EEF2F4 25%, #F7F9FA 50%, #EEF2F4 75%);
+    background-size: 200% 100%;
+    animation: ad-sh 1.2s infinite;
+}
+
+.ps-cal-note {
+    margin-top: 8px;
+    font-size: .78rem;
+    color: var(--ad-mute);
+}
+
+.ps-when {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.ps-when div {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--ad-soft);
+}
+
+.ps-when dt,
+.ps-kv dt {
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ad-mute);
+}
+
+.ps-when dd,
+.ps-kv dd {
+    margin: 2px 0 0;
+    font-size: .92rem;
+    font-weight: 800;
+}
+
+.ps-when,
+.ps-kv {
+    margin-bottom: 0;
+}
+
+/* ---------- Step 2: creative ---------- */
+.ps-hint {
+    margin-top: 8px;
+    font-size: .78rem;
+    line-height: 1.45;
+    color: var(--ad-mute);
+}
+
+.ps-hint b {
+    color: var(--ad-body);
+}
+
+.ps-added {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--ad-good-bg);
+    color: var(--ad-good);
+    font-size: .72rem;
+    font-weight: 800;
+}
+
+/* ---------- Step 3: review ---------- */
+.ps-review {
+    display: grid;
+    gap: 12px;
+}
+
+.ps-review .ad-card {
+    margin-top: 0;
+}
+
+.ps-review .ad-consent {
+    margin-top: 0;
+}
+
+.ps-review .ad-sticky {
+    margin-top: 0;
+}
+
+.ps-kv {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.ps-kv div {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--ad-soft);
+}
+
+.ps-total {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.ps-total small {
+    display: block;
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--ad-mute);
+}
+
+.ps-total b {
+    display: block;
+    font-size: 2rem;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -.02em;
+}
+
+.ps-subline {
+    margin: 6px 0 12px;
+    font-size: .85rem;
+    color: var(--ad-body);
+}
+
+.ps-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: .76rem;
+    font-weight: 800;
+}
+
+.ps-chip.d-high {
+    background: var(--ad-warn-bg);
+    color: var(--ad-warn);
+}
+
+.ps-chip.d-mid {
+    background: var(--ad-tint);
+    color: var(--ad-teal);
+}
+
+.ps-chip.d-low {
+    background: var(--ad-good-bg);
+    color: var(--ad-good);
+}
+
+.ps-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ps-rows li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ad-hair2);
+    font-size: .88rem;
+    line-height: 1.35;
+}
+
+.ps-rows small {
+    display: block;
+    margin-top: 2px;
+    font-size: .76rem;
+    color: var(--ad-mute);
+}
+
+.ps-rows b {
+    flex: none;
+}
+
+.ps-exp-body .ad-sum {
+    margin-top: 12px;
+}
+
+.ps-wallet {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ps-wallet span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.ps-wallet b {
+    font-size: 1.05rem;
+}
+
+.ps-paybar b {
+    display: block;
+}
+
+.ps-paybar small {
+    display: block;
+}
+
+.ps-paybar .ps-paytot {
+    font-size: 1.2rem;
+    font-weight: 800;
+}

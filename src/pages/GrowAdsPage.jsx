@@ -1,6 +1,6 @@
 // src/pages/GrowAdsPage.jsx — route: /sell/ads  (seller "Promote" screen in the GROW shell)
 //
-// Flow: pick a placement (with a map of where it appears) -> 1 Time -> 2 Creative (live preview) -> 3 Review & pay.
+// Flow: pick a spot (grouped: Product promotion / Digital marketing banners) -> Date and time -> Picture or Product -> Pay.
 // Money safety (unchanged):
 //   * nothing is charged until the seller ticks the consent box and presses Pay;
 //   * the exact total the seller saw is sent with the booking; if the price moved the server refuses (409)
@@ -10,24 +10,31 @@
 //     top-up PaymentReturnPage sends the seller back here with the selection restored.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarDays, CheckCircle2, ChevronLeft, ImageIcon, MapPin, Megaphone, Package, Sparkles, TrendingUp, Trash2 } from "lucide-react";
+import {
+    CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, Clock, ImageIcon, Info, MapPin, Megaphone, Package,
+    Sparkles, TrendingUp, Trash2, Users,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useGrowSeller } from "../context/GrowSellerContext.js";
 import { fetchPlacements, fetchQuote, postBooking, fetchMyBookings } from "../utils/adsApi.js";
 import SlotPicker from "../components/growSeller/ads/SlotPicker.jsx";
 import CreativeStep from "../components/growSeller/ads/CreativeStep.jsx";
 import ReviewStep from "../components/growSeller/ads/ReviewStep.jsx";
-import AdPlacementPreview, { PlacementMap, placementPosition, placementLabel } from "../components/growSeller/ads/AdPlacementPreview.jsx";
-import { SHAPE_BY_KEY } from "../components/home/bannerShapes.js";
+import AdPlacementPreview, { PlacementMap } from "../components/growSeller/ads/AdPlacementPreview.jsx";
+import { GROUPS, groupOf, orderOf, plainCopy, placementLabel, durText, pictureSize } from "../components/growSeller/ads/placementCopy.js";
 import {
     money, fmtDateTime, endIso, newIdemKey, readDraft, writeDraft, clearDraft, emptyCreative,
     creativeReady, toCreativeInput, topUpPath, bookingState, REASON_TEXT,
 } from "../components/growSeller/ads/adsHelpers.js";
 import "../components/growSeller/ads/grow-ads.css";
+import "../components/growSeller/ads/grow-ads-promote.css";
 
-const STEPS = [["slot", "Time", CalendarDays], ["creative", "Creative", ImageIcon], ["review", "Review", CheckCircle2]];
+const stepsFor = (p) => [
+    ["slot", "Date and time", CalendarDays],
+    ["creative", p?.kind === "product" ? "Product" : "Picture", ImageIcon],
+    ["review", "Pay", CheckCircle2],
+];
 const toTop = () => { try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* ignore */ } };
-const sizesOf = (p) => (p.aspectKeys || []).map((k) => SHAPE_BY_KEY[k]?.label || k).join(" + ");
 
 export default function GrowAdsPage() {
     const nav = useNavigate();
@@ -60,7 +67,7 @@ export default function GrowAdsPage() {
         fetchPlacements(token, ac.signal).then((res) => {
             if (res.aborted) return;
             if (res.success) setPl({ loading: false, list: res.placements || [], gstPercent: Number(res.gstPercent) || 18, error: null });
-            else setPl({ loading: false, list: [], gstPercent: 18, error: res.message || "Couldn't load the placements." });
+            else setPl({ loading: false, list: [], gstPercent: 18, error: res.message || "Could not load the spots. Please try again." });
         });
         return () => ac.abort();
     }, [token]);
@@ -111,9 +118,17 @@ export default function GrowAdsPage() {
         setMine((m) => ({ ...m, loading: true, error: null }));
         const res = await fetchMyBookings(token);
         if (res.success) setMine({ loading: false, list: res.bookings || [], error: null });
-        else setMine({ loading: false, list: [], error: res.message || "Couldn't load your ads." });
+        else setMine({ loading: false, list: [], error: res.message || "Could not load your ads." });
     }, [token]);
     useEffect(() => { if (tab === "mine" && token) loadMine(); }, [tab, token, loadMine]);
+
+    /* ---------------- grouped placements for the home screen ---------------- */
+    const groups = useMemo(
+        () => GROUPS
+            .map((g) => ({ ...g, items: pl.list.filter((p) => groupOf(p) === g.key).sort((a, b) => orderOf(a) - orderOf(b)) }))
+            .filter((g) => g.items.length),
+        [pl.list],
+    );
 
     /* ---------------- actions ---------------- */
     const patch = (p) => setFlow((f) => (f ? { ...f, ...p } : f));
@@ -156,13 +171,13 @@ export default function GrowAdsPage() {
         switch (res.code) {
             case "INSUFFICIENT_CREDITS":
                 setQuoteTick((n) => n + 1); // refresh balance and shortfall; the review step then offers the top-up
-                setBookErr(res.message || "You don't have enough credits for this booking.");
+                setBookErr(res.message || "You do not have enough credits for this booking.");
                 break;
             case "PRICE_CHANGED": {
                 const fresh = res.details?.quote;
                 if (fresh) setQuote({ loading: false, data: fresh, error: null }); else setQuoteTick((n) => n + 1);
                 setConsent(false);
-                setBookErr(`The price changed to ${money(res.details?.currentTotal ?? fresh?.total)}. Please check it and confirm again. You have not been charged.`);
+                setBookErr(`The price has changed to ${money(res.details?.currentTotal ?? fresh?.total)}. Please check it and confirm again. No money was taken.`);
                 break;
             }
             case "SLOT_TAKEN": case "BLACKED_OUT": case "OUT_OF_WINDOW": case "INVALID_START": case "PLACEMENT_UNAVAILABLE":
@@ -171,7 +186,7 @@ export default function GrowAdsPage() {
                 say?.(REASON_TEXT[res.code] || res.message);
                 break;
             default:
-                setBookErr(res.message || "Something went wrong. You have not been charged. Please try again.");
+                setBookErr(res.message || "Something went wrong. No money was taken. Please try again.");
         }
     };
 
@@ -181,7 +196,7 @@ export default function GrowAdsPage() {
         ? (
             <>
                 {placement.biddable && Number(flow.bid) > 0 && (
-                    <p className="ad-bid-sum"><TrendingUp size={14} aria-hidden="true" /> Priority bid: <b>{money(flow.bid)}</b> per hour × {flow.hours} h = <b>{money(Number(flow.bid) * Number(flow.hours))}</b> before GST{rank ? ` · position #${rank}` : ""}</p>
+                    <p className="ad-bid-sum"><TrendingUp size={14} aria-hidden="true" /> Extra money: <b>{money(flow.bid)}</b> per hour × {flow.hours} hours = <b>{money(Number(flow.bid) * Number(flow.hours))}</b> before GST{rank ? ` · you are #${rank}` : ""}</p>
                 )}
                 <AdPlacementPreview placement={placement} creative={flow.creative} shopName={shopName} picked={picked} rank={rank} />
             </>
@@ -190,15 +205,16 @@ export default function GrowAdsPage() {
 
     if (done) {
         const b = done.booking;
+        const lab = placementLabel(done.placement);
         return (
             <div className="v ad-page">
                 <section className="ad-card ad-done" role="status">
                     <CheckCircle2 size={44} aria-hidden="true" />
                     <h1>Your ad is booked</h1>
-                    <p>{placementLabel(done.placement).kind} · {placementLabel(done.placement).name}: <b>{fmtDateTime(b.start)}</b> to <b>{fmtDateTime(b.end)}</b> IST.</p>
-                    <p>{money(b.amount)} was deducted from your credits{b.balance_after != null ? `. Balance now ${money(b.balance_after)}` : ""}.</p>
+                    <p>{lab.name}: from <b>{fmtDateTime(b.start)}</b> to <b>{fmtDateTime(b.end)}</b> (India time).</p>
+                    <p>{money(b.amount)} was taken from your credits{b.balance_after != null ? `. Balance now: ${money(b.balance_after)}` : ""}.</p>
                     <div className="ad-actions">
-                        <button type="button" className="ad-btn primary" onClick={() => { setDone(null); setTab("mine"); }}>View my ads</button>
+                        <button type="button" className="ad-btn primary" onClick={() => { setDone(null); setTab("mine"); }}>See my ads</button>
                         <button type="button" className="ad-btn ghost" onClick={() => setDone(null)}>Book another</button>
                     </div>
                 </section>
@@ -207,13 +223,14 @@ export default function GrowAdsPage() {
     }
 
     if (flow && placement) {
+        const STEPS = stepsFor(placement);
         const idx = STEPS.findIndex((s) => s[0] === flow.step);
-        const pos = placementPosition(placement);
+        const c = plainCopy(placement);
         return (
             <div className="v ad-page">
                 <div className="ad-top">
-                    <button type="button" className="ad-ib" aria-label="Back to placements" onClick={leaveFlow}><ChevronLeft size={20} /></button>
-                    <div><h1>{placementLabel(placement).kind} · {placementLabel(placement).name}</h1><p className="ad-mute">{placementLabel(placement).count}</p></div>
+                    <button type="button" className="ad-ib" aria-label="Go back to all spots" onClick={leaveFlow}><ChevronLeft size={20} /></button>
+                    <div><h1>{c.name}</h1><p className="ad-mute">{c.kind === "Product" ? "Product promotion" : "Digital marketing: banner"} · {c.shareShort}</p></div>
                 </div>
 
                 <ol className="ad-steps" aria-label="Booking steps">
@@ -230,15 +247,16 @@ export default function GrowAdsPage() {
 
                 {flow.step === "slot" && (
                     <>
-                        <section className="ad-card pv-where" aria-label="Where your ad appears">
+                        <section className="ad-card pv-where" aria-label="Where your ad shows">
                             <PlacementMap placement={placement} small />
                             <div>
-                                <b>Where your ad appears</b>
-                                <p className="pv-pos"><MapPin size={14} aria-hidden="true" /> {pos.title}</p>
-                                <p>{pos.where}</p>
-                                <span className={`pv-share${placementLabel(placement).exclusive ? "" : " on"}`}>{placementLabel(placement).count}</span>
+                                <b>Where your ad shows</b>
+                                <p className="pv-pos"><MapPin size={14} aria-hidden="true" /> {c.title}</p>
+                                <p>{c.where}</p>
+                                <span className={`pv-share${c.exclusive ? "" : " on"}`}>{c.shareShort}</span>
                             </div>
                         </section>
+                        <PriceInfo placement={placement} />
                         <SlotPicker token={token} placement={placement} start={flow.start} hours={flow.hours} refreshKey={availKey}
                             onChange={({ start, hours }) => patch({ start, hours })} />
                         {placement.biddable && flow.start && (
@@ -246,12 +264,14 @@ export default function GrowAdsPage() {
                         )}
                         <StickyBar
                             summary={flow.start ? (
-                                quote.loading ? "Checking price…"
-                                    : quote.data?.bookable ? `${money(quote.data.total)} incl. GST · ${flow.hours} h`
+                                quote.loading ? "Checking the price…"
+                                    : quote.data?.bookable ? `${money(quote.data.total)} with GST · ${durText(flow.hours)}`
                                         : REASON_TEXT[quote.data?.reason] || quote.error?.message || "Pick a start time"
-                            ) : "Pick a date and start time"}
+                            ) : "Pick a date and a start time"}
                             sub={flow.start ? `${fmtDateTime(flow.start)} to ${fmtDateTime(endIso(flow.start, flow.hours))}` : null}
-                            disabled={!slotOk || quote.loading} label="Next: creative" onClick={() => goStep("creative")} />
+                            disabled={!slotOk || quote.loading}
+                            label={placement.kind === "product" ? "Next: choose product" : "Next: add picture"}
+                            onClick={() => goStep("creative")} />
                     </>
                 )}
 
@@ -260,8 +280,8 @@ export default function GrowAdsPage() {
                         <CreativeStep token={token} placement={placement} value={flow.creative}
                             onChange={(creative) => patch({ creative })} onPickProduct={setPicked}
                             shopName={shopName} picked={picked} />
-                        <StickyBar summary={creativeOk ? "Looks good" : "Add what is still missing"} disabled={!creativeOk}
-                            label="Next: review" onClick={() => goStep("review")} />
+                        <StickyBar summary={creativeOk ? "All done. Go to the next step." : "Please fill in what is still missing"} disabled={!creativeOk}
+                            label="Next: check and pay" onClick={() => goStep("review")} />
                     </>
                 )}
 
@@ -274,13 +294,13 @@ export default function GrowAdsPage() {
         );
     }
 
-    /* ---------------- home: placements + my ads ---------------- */
+    /* ---------------- home: spots (grouped) + my ads ---------------- */
     return (
         <div className="v ad-page">
-            <div className="hh"><h1>Promote</h1><div className="live"><i />Put your brand and products in front of buyers on the BBM Home page</div></div>
+            <div className="hh"><h1>Promote</h1><div className="live"><i />Show your shop and products to more buyers on the BBM Home page</div></div>
 
             <div className="ad-tabs" role="tablist" aria-label="Promote sections">
-                <button type="button" role="tab" aria-selected={tab === "book"} className={tab === "book" ? "on" : ""} onClick={() => setTab("book")}>Book a placement</button>
+                <button type="button" role="tab" aria-selected={tab === "book"} className={tab === "book" ? "on" : ""} onClick={() => setTab("book")}>Book a spot</button>
                 <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>My ads</button>
             </div>
 
@@ -289,36 +309,46 @@ export default function GrowAdsPage() {
                     {saved && (
                         <section className="ad-card ad-resume" role="status">
                             <Sparkles size={18} aria-hidden="true" />
-                            <div><b>You have an unfinished booking</b><small>Pick up where you left off.</small></div>
+                            <div><b>You did not finish your last booking</b><small>Continue from where you stopped.</small></div>
                             <button type="button" className="ad-btn primary sm" onClick={resumeSaved}>Continue</button>
-                            <button type="button" className="ad-ib" aria-label="Discard unfinished booking" onClick={discardSaved}><Trash2 size={16} /></button>
+                            <button type="button" className="ad-ib" aria-label="Delete the unfinished booking" onClick={discardSaved}><Trash2 size={16} /></button>
                         </section>
                     )}
-                    {pl.loading && <div className="ad-plgrid"><span className="ad-sk tall" /><span className="ad-sk tall" /><span className="ad-sk tall" /></div>}
+
+                    <section className="ps-how" aria-label="How it works">
+                        <ol>
+                            <li><span className="ps-num">1</span><span><b>Choose a spot</b><span>Pick where your ad shows on the Home page.</span></span></li>
+                            <li><span className="ps-num">2</span><span><b>Pick date and time</b><span>Choose the hours. You see the price first.</span></span></li>
+                            <li><span className="ps-num">3</span><span><b>Add picture or product, then pay</b><span>Money is taken only when you press Pay.</span></span></li>
+                        </ol>
+                        <details className="ps-exp">
+                            <summary><span><Info size={16} aria-hidden="true" /> How is the price decided?</span><ChevronDown size={18} className="ps-chev" aria-hidden="true" /></summary>
+                            <div className="ps-exp-body">
+                                <ul>
+                                    <li>You pay for each hour your ad is shown.</li>
+                                    <li>When many sellers want the same hour, that hour costs more. A quiet hour costs less.</li>
+                                    <li>You see the full price before you pay. Nothing is taken until you press Pay.</li>
+                                    <li>Money is taken from your BBM credits. GST {pl.gstPercent}% is added.</li>
+                                </ul>
+                            </div>
+                        </details>
+                    </section>
+
+                    {pl.loading && <div className="ps-grid"><span className="ad-sk tall" /><span className="ad-sk tall" /><span className="ad-sk tall" /></div>}
                     {pl.error && <p className="ad-err" role="alert">{pl.error}</p>}
-                    {!pl.loading && !pl.error && !pl.list.length && <p className="ad-mute">No placements are open for booking right now. Please check back soon.</p>}
-                    <div className="ad-plgrid">
-                        {pl.list.map((p) => {
-                            const pos = placementPosition(p);
-                            return (
-                                <article key={p.key} className="ad-card ad-pl">
-                                    <PlacementMap placement={p} />
-                                    <span className="ad-kind">{p.kind === "banner" ? <Megaphone size={14} aria-hidden="true" /> : <Package size={14} aria-hidden="true" />}{placementLabel(p).kind}</span>
-                                    <h3>{placementLabel(p).name}</h3>
-                                    <p className="pv-pos"><MapPin size={14} aria-hidden="true" /> {pos.title}</p>
-                                    <p>{pos.where}</p>
-                                    <span className={`pv-share${placementLabel(p).exclusive ? "" : " on"}`}>{placementLabel(p).count}</span>
-                                    <ul className="ad-facts">
-                                        <li>From <b>{money(p.fromRate)}</b>/hour + GST</li>
-                                        <li>{p.minHours} h minimum</li>
-                                        {p.kind === "banner" && sizesOf(p) ? <li>Image size: <b>{sizesOf(p)}</b></li> : null}
-                                    </ul>
-                                    <button type="button" className="ad-btn primary" onClick={() => startFlow(p)}>Choose dates</button>
-                                </article>
-                            );
-                        })}
-                    </div>
-                    {!!pl.list.length && <p className="ad-mute ad-fine">Prices move with demand: the fuller a time slot is, the more it costs. You always see the exact total before you pay, and nothing is charged until you confirm. GST {pl.gstPercent}% is added on top.</p>}
+                    {!pl.loading && !pl.error && !pl.list.length && <p className="ad-mute">No spots are open for booking right now. Please check again later.</p>}
+
+                    {groups.map((g) => (
+                        <section key={g.key} className="ps-group" aria-labelledby={`ps-g-${g.key}`}>
+                            <div className="ps-group-h">
+                                <h2 id={`ps-g-${g.key}`}>{g.title}</h2>
+                                <p>{g.help}</p>
+                            </div>
+                            <div className="ps-grid">
+                                {g.items.map((p) => <PlacementCard key={p.key} p={p} onChoose={startFlow} />)}
+                            </div>
+                        </section>
+                    ))}
                 </>
             )}
 
@@ -326,7 +356,7 @@ export default function GrowAdsPage() {
                 <section aria-live="polite">
                     {mine.loading && <div className="ad-plgrid"><span className="ad-sk tall" /><span className="ad-sk tall" /></div>}
                     {mine.error && <p className="ad-err" role="alert">{mine.error} <button type="button" className="ad-link" onClick={loadMine}>Try again</button></p>}
-                    {!mine.loading && !mine.error && !mine.list.length && <p className="ad-mute">You haven't booked any ads yet.</p>}
+                    {!mine.loading && !mine.error && !mine.list.length && <p className="ad-mute">You have not booked any ads yet.</p>}
                     <ul className="ad-mine">
                         {mine.list.map((b) => {
                             const st = bookingState(b);
@@ -336,10 +366,10 @@ export default function GrowAdsPage() {
                                     {img ? <img src={img} alt="" loading="lazy" /> : <span className="ad-ph"><Package size={20} aria-hidden="true" /></span>}
                                     <div>
                                         <b>{b.placement?.name || "Ad"}</b>
-                                        <small>{fmtDateTime(b.starts_at)} to {fmtDateTime(b.ends_at)} IST</small>
-                                        <small>{money(b.amount)} incl. GST</small>
+                                        <small>{fmtDateTime(b.starts_at)} to {fmtDateTime(b.ends_at)} (India time)</small>
+                                        <small>{money(b.amount)} with GST</small>
                                         {b.status === "removed" && (
-                                            <small className="ad-bad">Reason: {b.removed_reason}. {Number(b.refund_amount) > 0 ? `${money(b.refund_amount)} refunded to your credits.` : "No refund was issued."}</small>
+                                            <small className="ad-bad">Reason: {b.removed_reason}. {Number(b.refund_amount) > 0 ? `${money(b.refund_amount)} was returned to your credits.` : "No money was returned."}</small>
                                         )}
                                     </div>
                                     <span className={`ad-pill s-${st.key}`}>{st.label}</span>
@@ -353,6 +383,54 @@ export default function GrowAdsPage() {
     );
 }
 
+/* One spot. Same layout for every card: small page drawing + name, short tags, price + button. */
+function PlacementCard({ p, onChoose }) {
+    const c = plainCopy(p);
+    const size = p.kind === "banner" ? pictureSize(p) : "";
+    return (
+        <article className="ps-card">
+            <div className="ps-card-main">
+                <PlacementMap placement={p} small />
+                <div>
+                    <div className="ps-card-top">
+                        <h3>{c.name}</h3>
+                        {c.badge ? <span className="ps-badge">{c.badge}</span> : null}
+                    </div>
+                    <p className="ps-tag">{c.tagline}</p>
+                </div>
+            </div>
+            <ul className="ps-chips" aria-label="Details">
+                <li><Users size={13} aria-hidden="true" /> {c.shareShort}</li>
+                <li><Clock size={13} aria-hidden="true" /> At least {durText(p.minHours)}</li>
+                {size ? <li><ImageIcon size={13} aria-hidden="true" /> {size}</li> : null}
+            </ul>
+            <div className="ps-card-foot">
+                <p className="ps-price">From<b>{money(p.fromRate)}</b>per hour + GST</p>
+                <button type="button" className="ad-btn primary" onClick={() => onChoose(p)}>Choose</button>
+            </div>
+        </article>
+    );
+}
+
+/* Closed by default, so the date and time screen stays clean. */
+function PriceInfo({ placement }) {
+    const open = !!placement.unlimited;
+    return (
+        <details className="ps-exp">
+            <summary><span><Info size={16} aria-hidden="true" /> How is the price decided?</span><ChevronDown size={18} className="ps-chev" aria-hidden="true" /></summary>
+            <div className="ps-exp-body">
+                <ul>
+                    <li>Each hour has its own price. You see it inside the hour box.</li>
+                    {open
+                        ? <li>You can add extra money per hour to be shown first (optional).</li>
+                        : <li>When more sellers book the same hour, its price goes up. A quiet hour costs less.</li>}
+                    <li>You see the full price, with GST, before you pay.</li>
+                </ul>
+            </div>
+        </details>
+    );
+}
+
 function StickyBar({ summary, sub, label, disabled, onClick }) {
     return (
         <div className="ad-sticky">
@@ -362,7 +440,7 @@ function StickyBar({ summary, sub, label, disabled, onClick }) {
     );
 }
 
-// Optional priority bid: extra rupees per hour on top of the slot price. Highest bid is listed first in the shelf.
+// Optional extra money per hour on top of the slot price. Highest amount is listed first in the shelf.
 // Only shown when the server marks the placement `biddable`, so nothing here appears until the backend supports it.
 function BidBox({ placement, value, hours, quote, onChange }) {
     const step = Number(placement.bidStep) || 5;
@@ -370,25 +448,25 @@ function BidBox({ placement, value, hours, quote, onChange }) {
     const b = quote.data?.bid || null; // { per_hour, top_bid, rank, listed }
     const set = (v) => onChange(Math.min(max, Math.max(0, Math.floor(Number(v) || 0))));
     return (
-        <section className="ad-card ad-bid" aria-label="Priority bid">
-            <h3><TrendingUp size={16} aria-hidden="true" /> Get listed first <small>(optional)</small></h3>
-            <p className="ad-mute">Sponsored products are shown highest bid first. Add extra money per hour on top of the slot price to move ahead of other sellers. A bid of ₹0 still gets you listed, after the higher bids.</p>
+        <section className="ad-card ad-bid" aria-label="Be shown first">
+            <h3><TrendingUp size={16} aria-hidden="true" /> Want to be shown first? <small>(optional)</small></h3>
+            <p className="ad-mute">Sponsored products are shown in order of who pays more. Add extra money for each hour to come before other sellers. Even with ₹0, your product is shown, but after the sellers who paid extra.</p>
             <div className="ad-bid-row">
                 <label className="ad-field">
-                    <span>Extra per hour (₹)</span>
+                    <span>Extra money per hour (₹)</span>
                     <input type="number" inputMode="numeric" min={0} max={max} step={step} value={value} onChange={(e) => set(e.target.value)} />
                 </label>
-                <div className="ad-bid-chips" role="group" aria-label="Quick bids">
+                <div className="ad-bid-chips" role="group" aria-label="Quick choices">
                     {[0, 10, 25, 50, 100].map((v) => (
-                        <button key={v} type="button" className={`ad-chip${Number(value) === v ? " on" : ""}`} onClick={() => set(v)}>{v === 0 ? "No bid" : `+₹${v}`}</button>
+                        <button key={v} type="button" className={`ad-chip${Number(value) === v ? " on" : ""}`} onClick={() => set(v)}>{v === 0 ? "No extra" : `+₹${v}`}</button>
                     ))}
                 </div>
             </div>
             <p className="ad-mute">
-                {value > 0 ? <>Adds {money(value * hours)} for {hours} h, plus GST. </> : null}
-                {b?.top_bid != null ? <>Highest bid for this time: <b>{money(b.top_bid)}</b>/h. </> : null}
-                {b?.rank ? <>At this bid you would be <b>#{b.rank}</b>{b.listed ? ` of ${b.listed}` : ""}. </> : null}
-                Positions can change if another seller bids higher before the slot starts.
+                {value > 0 ? <>Extra cost: {money(value * hours)} for {durText(hours)}, plus GST. </> : null}
+                {b?.top_bid != null ? <>Highest extra money for this time: <b>{money(b.top_bid)}</b> per hour. </> : null}
+                {b?.rank ? <>With this amount you will be <b>#{b.rank}</b>{b.listed ? ` of ${b.listed}` : ""}. </> : null}
+                Your position can change if another seller adds more money before your time starts.
             </p>
         </section>
     );
