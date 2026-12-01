@@ -84,6 +84,7 @@ const SaveCartPage = lazy(() => import("./pages/SaveCartPage.jsx"));
 const SaveOrderDetailPage = lazy(() => import("./pages/SaveOrderDetailPage.jsx"));
 const SaveCreditPage = lazy(() => import("./pages/SaveCreditPage.jsx"));
 const SaveHomePage = lazy(() => import("./pages/SaveHomePage.jsx"));
+const SaveDashboardPage = lazy(() => import("./pages/SaveDashboardPage.jsx"));
 
 const SalesDashboardPage = lazy(() => import("./pages/SalesDashboardPage.jsx"));
 const SalesCustomersPage = lazy(() => import("./pages/SalesCustomersPage.jsx"));
@@ -243,6 +244,7 @@ function App() {
 
                   <Route path="/buy" element={<SaveLayout />}>
                     <Route index element={<SaveEntry />} />
+                    <Route path="dashboard" element={<SaveDashboardPage />} />
                     <Route path="rfq" element={<SaveHomePage />} />
                     <Route path="orders" element={<SaveOrdersPage />} />
                     <Route path="chat/:conversationId?" element={<SaveChatPage />} />

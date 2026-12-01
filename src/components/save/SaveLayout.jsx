@@ -9,13 +9,16 @@
 // parent element that used to import it.   >>> Adjust the import path if save.css lives somewhere else. <<<
 import { Suspense, useEffect } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
-import { ShoppingCart } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import SmartLink from "../SmartLink.jsx";
 import { track } from "../../lib/analytics.js";
 import SaveTabs from "./SaveTabs.jsx";
 import { goTo } from "../grow/scrollTo.js";
 import { MENU_ROUTES } from "../menuItems.js";
+import Header from "../Header.jsx";
+import { BuyerAddressProvider } from "../../context/BuyerAddressContext.jsx";
+import { OrderResumeProvider } from "../../context/OrderResumeContext.jsx";
+import GlobalBuyNowLauncher from "../GlobalBuyNowLauncher.jsx";
 import useSaveBadges from "./useSaveBadges.js";
 import PublicFooter from "../PublicFooter.jsx";
 import "./save.css";
@@ -113,25 +116,30 @@ function SavePublicHeader() {
 }
 
 // Everything that needs the shell lives here so hooks are only mounted for logged-in buyers.
+// /buy (the Home feed) uses the global Header (search, categories, GST, Deliver-to); every other tab keeps the slim SaveHeader.
 function Shell() {
     const { pathname } = useLocation();
-    const { cart } = useSaveBadges();
+    const isPinned = pathname.replace(/\/+$/, "") === "/buy";
 
-    // New section -> start at the top (list <-> detail inside a section keeps its own behaviour).
     const section = pathname.split("/").slice(0, 3).join("/");
     useEffect(() => { toTop(); }, [section]);
 
     return (
-        <div className="sv svl">
-            <SaveHeader />
-            <SaveTabs />
-            <main>
-                <Suspense fallback={<Skeleton />}>
-                    <Outlet />
-                </Suspense>
-            </main>
-            <PublicFooter dock />
-        </div>
+        <BuyerAddressProvider>
+            <OrderResumeProvider>
+                <div className="sv svl">
+                    <SaveHeader />
+                    <SaveTabs />
+                    <main>
+                        <Suspense fallback={<Skeleton />}>
+                            <Outlet />
+                        </Suspense>
+                    </main>
+                    <PublicFooter dock />
+                    {isPinned && <GlobalBuyNowLauncher />}
+                </div>
+            </OrderResumeProvider>
+        </BuyerAddressProvider>
     );
 }
 

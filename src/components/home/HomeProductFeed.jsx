@@ -3094,29 +3094,32 @@ function GroupViewStrip({ name, count, onBack }) {
 // ─────────────────────────────────────────────────────────────────────────────
 const PIN = { color: "#7125c2ff", tint: "#FDF0F5", hair: "rgba(194,37,92,0.25)" };
 
-function PinnedViewStrip({ count, onBack }) {
+// All | Pinned switch. Lives in the feed itself, so the dock needs no Pin tile.
+// Strip shown above the pinned list. X returns to the Home page. GST toggle only when the global header isn't there.
+function PinnedViewStrip({ count, onClose, gst = null }) {
     return (
         <div className="mb-1 mt-1.5 flex items-center gap-2.5 rounded-xl border px-2 py-1.5" style={{ borderColor: PIN.hair, background: PIN.tint }}>
-            <button
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white" style={{ color: PIN.color }}>
+                <Pin className="h-4 w-4" strokeWidth={2.4} fill="currentColor" />
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-[13px] font-extrabold tracking-wide" style={{ color: C.ink }}>Your pinned products</p>
+                {count != null && (
+                    <p className="text-[10.5px] font-bold tracking-wide" style={{ color: PIN.color }}>
+                        {count} {Number(count) === 1 ? "product" : "products"}
+                    </p>
+                )}
+            </div>
+            {gst}
+            {/* <button
                 type="button"
-                onClick={onBack}
-                aria-label="Back to all products"
+                onClick={onClose}
+                aria-label="Close pinned products"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-white transition hover:bg-black/[0.04] active:scale-95"
                 style={{ borderColor: PIN.hair }}
             >
-                <ArrowLeft className="h-4 w-4" style={{ color: PIN.color }} strokeWidth={2.4} />
-            </button>
-            <div className="min-w-0 flex-1 leading-tight">
-                <p className="flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider" style={{ color: PIN.color }}>
-                    <Pin className="h-3 w-3" strokeWidth={2.5} /> Pinned
-                </p>
-                <p className="truncate text-[13px] font-extrabold tracking-wide" style={{ color: C.ink }}>Your pinned products</p>
-            </div>
-            {count != null && (
-                <span className="shrink-0 rounded-full border bg-white px-2.5 py-1 text-[10.5px] font-extrabold tracking-wide" style={{ color: PIN.color, borderColor: PIN.hair }}>
-                    {count} {Number(count) === 1 ? "product" : "products"}
-                </span>
-            )}
+                <X className="h-4 w-4" style={{ color: PIN.color }} strokeWidth={2.6} />
+            </button> */}
         </div>
     );
 }
@@ -3133,7 +3136,7 @@ function PinnedNotice({ title, body, actionLabel, onAction, secondaryLabel, onSe
             <p className="max-w-[280px] text-[11.5px] font-medium leading-snug" style={{ color: C.muted }}>{body}</p>
             <div className="mt-2 flex items-center gap-2">
                 {secondaryLabel && (
-                    <button type="button" onClick={onSecondary} className="rounded-xl border px-4 py-2 text-[12.5px] font-bold" style={{ borderColor: C.hair, color: C.ink }}>
+                    <button type="button" onClick={onSecondary} className="rounded-xl border px-4 py-2 text-[12.5px] font-bold text-white" style={{ borderColor: C.hair }}>
                         {secondaryLabel}
                     </button>
                 )}
@@ -3182,7 +3185,7 @@ function FeedRetry({ message, onRetry, compact = false }) {
 // same unfiltered behavior as before. Passing it wires up live search.
 // `toolbar` is optional too: HomePage passes the Category strip + search bar,
 // which this component renders inside its sticky block (see header note).
-export default function HomeProductFeed({ category, subcategory = null, q = "", shopSlug = null, brandName = null, toolbar = null, viaSellers = false }) {
+export default function HomeProductFeed({ category, subcategory = null, q = "", shopSlug = null, brandName = null, toolbar = null, viaSellers = false, forcePinned = false }) {
     const params = useParams();
     const pathBrand = !!params.brandName;
     const pathShop = !!params.shopSlug;
@@ -3208,7 +3211,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
 
     const [sellerSortMode, setSellerSortMode] = useState("best_price");
 
-    const { includeGst, setCategoryFilter } = useHomeFilters();
+    const { includeGst, setIncludeGst, setCategoryFilter } = useHomeFilters();
     const catTree = useCategoryTree({ shopSlug: null, brandName: null });
     const fillers = useMemo(
         () => (catTree.categories || [])
@@ -3289,7 +3292,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Pin view: /home?pinned=1 (opened from the dock's Pin tile). Only on the plain Home page.
-    const pinnedOnly = searchParams.get("pinned") === "1" && !shopSlug && !brandName;
+    const pinnedOnly = (forcePinned || searchParams.get("pinned") === "1") && !shopSlug && !brandName;
 
     // Variants view: ?group=<generic_product_id>
     const groupId = searchParams.get("group")?.trim() || null;
@@ -4050,6 +4053,18 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         ? visibleItems.filter((it) => !unpinnedIds.has(it.id))
         : visibleItems;
 
+    // Buy > Pinned: tell the Buy tabs how many pins there are, so the compact bar can show it.
+    const pinCount = loading || total == null ? null : (hasMore ? total : displayItems.length);
+    useEffect(() => {
+        if (!forcePinned) return undefined;
+        window.__bbmPinCount = pinCount;
+        window.dispatchEvent(new CustomEvent("bbm:pin-count", { detail: pinCount }));
+        return () => {
+            window.__bbmPinCount = null;
+            window.dispatchEvent(new CustomEvent("bbm:pin-count", { detail: null }));
+        };
+    }, [forcePinned, pinCount]);
+
     const lenis = useLenis();
     const stickyRef = useRef(null);
     const listWrapRef = useRef(null);
@@ -4061,7 +4076,8 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         const list = listWrapRef.current;
         if (!list) return;
         const barH = stickyRef.current?.getBoundingClientRect().height || 0;
-        const target = Math.max(0, list.getBoundingClientRect().top + window.scrollY - stickyTop - barH);
+        const tabsH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bbm-tabs-h")) || 0;
+        const target = Math.max(0, list.getBoundingClientRect().top + window.scrollY - stickyTop - tabsH - barH);
         if (window.scrollY <= target + 1) return;
         if (lenis && typeof lenis.scrollTo === "function") lenis.scrollTo(target, { immediate: true });
         else window.scrollTo(0, target);
@@ -4072,7 +4088,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         if (restoreScrollRef.current != null) return;   // Back from variants: restore, don't jump
         scrollListToTop();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [q, category?.id, subcategory?.id, shopSlug, brandsKey, groupId]);
+    }, [q, category?.id, subcategory?.id, shopSlug, brandsKey, groupId, pinnedOnly]);
 
     useLayoutEffect(() => {
         const y = restoreScrollRef.current;
@@ -4183,7 +4199,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
             if (willFollow) n.delete(item.id); else n.add(item.id);
             return n;
         });
-        showToast({ message: willFollow ? "Pinned. Find it under Pin in the menu" : "Unpinned" }, willFollow ? 2500 : 1800);
+        showToast({ message: willFollow ? "Pinned. Find it under Buy in the menu" : "Unpinned" }, willFollow ? 2500 : 1800);
     };
 
     const buyerSellerPayload = buyState ? toBuyerSellerPayload(buyState.seller) : null;
@@ -4397,13 +4413,13 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                     title="Nothing pinned yet"
                     body="Tap the pin on any product to keep it here."
                     actionLabel="Go to all products"
-                    onAction={() => navigate("/home", { replace: true })}
+                    onAction={goAllProducts}
                 />
             );
         }
     }
 
-    const hasStickyContent = myShopActive || !!brandName || !!groupId || pinnedOnly;
+    const hasStickyContent = myShopActive || !!brandName || !!groupId || (pinnedOnly && !forcePinned);
 
     return (
         <>
@@ -4419,7 +4435,8 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
             <div
                 ref={stickyRef}
                 className={`sticky z-30 -mx-3 bg-white px-3 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 ${hasStickyContent ? "border-b pb-1" : ""}`}
-                style={{ top: stickyTop, borderColor: C.hairSoft }}
+                // style on the sticky div:
+                style={{ top: `calc(${stickyTop}px + var(--bbm-tabs-h, 0px))`, borderColor: C.hairSoft }}
             >
                 {myShopActive && (
                     <div className="px-1 pt-1">
@@ -4476,15 +4493,25 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                     />
                 )}
 
-                {pinnedOnly && (
+                {pinnedOnly && !forcePinned && (
                     <PinnedViewStrip
-                        count={total != null && !loading ? (hasMore ? total : displayItems.length) : null}
-                        onBack={goAllProducts}
+                        count={pinCount}
+                        onClose={goAllProducts}
                     />
                 )}
-
             </div>
 
+            {forcePinned && pinnedOnly && (
+                <div className="bbm-pin-strip">
+                    <div className="bbm-pin-strip-in px-0.5">
+                        <PinnedViewStrip
+                            count={pinCount}
+                            onClose={goAllProducts}
+                            gst={<GstToggle includeGst={includeGst} onChange={setIncludeGst} />}
+                        />
+                    </div>
+                </div>
+            )}
             {/* MOBILE FULL-WIDTH LAYOUT: on phones this wrapper bleeds edge-to-edge
                 (-mx-3 cancels a parent's assumed px-3 padding; tweak to match your
                 actual page padding) — no rounded corners, so it never reads as a "card".

@@ -2825,3 +2825,192 @@ button.gc-sech {
 .gct-layer[data-kb="false"] .gct-comp {
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
 }
+
+/* ===== Compact bar: one pill holding the tab button + optional extras ===== */
+.gk.gn .gn-bw {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    border: 1px solid var(--k-line);
+    border-radius: 16px;
+    background: var(--k-s);
+    overflow: hidden;
+}
+
+.gk.gn .gn-bw .gn-cbtn {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.gk.gn .gn-bw .gn-cbtn:hover {
+    background: var(--k-s2);
+}
+
+/* pinned count */
+.gk.gn .gn-cnt {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #7125C2 12%, var(--k-s));
+    color: #7125C2;
+    font: 800 .72rem var(--k-f);
+    white-space: nowrap;
+}
+
+/* GST switch inside the bar */
+.gk.gn .gn-gst {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border: 0;
+    border-left: 1px solid var(--k-line);
+    background: transparent;
+    cursor: pointer;
+    font: 800 .76rem var(--k-f);
+    color: var(--k-mute);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.gk.gn .gn-gst[data-on="true"] {
+    color: var(--k-gt);
+}
+
+.gk.gn .gn-gst i {
+    position: relative;
+    display: block;
+    width: 32px;
+    height: 16px;
+    border-radius: 999px;
+    background: #D9DEE2;
+    transition: background .2s;
+}
+
+.gk.gn .gn-gst[data-on="true"] i {
+    background: var(--k-gr);
+}
+
+.gk.gn .gn-gst i b {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+    transition: transform .2s;
+}
+
+.gk.gn .gn-gst[data-on="true"] i b {
+    transform: translateX(16px);
+}
+
+.gk.gn .gn-gst:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--k-bl) 55%, transparent);
+    outline-offset: -3px;
+}
+
+/* close button: the right end of the pill, separated by a divider */
+.gk.gn .gn-x-bar {
+    flex: none;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--k-line);
+    border-radius: 0;
+    background: transparent;
+    color: #000;
+    cursor: pointer;
+    transition: background .2s;
+}
+
+.gk.gn .gn-x-bar svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.4;
+}
+
+.gk.gn .gn-x-bar:hover {
+    background: var(--k-s2);
+}
+
+.gk.gn .gn-x-bar:active {
+    background: color-mix(in srgb, #000 8%, transparent);
+}
+
+.gk.gn .gn-x-bar:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--k-bl) 55%, transparent);
+    outline-offset: -3px;
+}
+
+/* narrow phones: drop the "All sections" words (the chevron stays) so count + GST always fit */
+@media (max-width: 479px) {
+    .gk.gn .gn-bw .gn-chv-t {
+        display: none;
+    }
+
+    .gk.gn .gn-gst {
+        padding: 0 10px;
+        gap: 6px;
+    }
+}
+
+/* Active Buy tab: the whole tile is the close button. The X is a plain marker, top right. */
+.gk.gn .gn-tab {
+    position: relative;
+}
+
+.gk.gn .gn-xmark {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 14px;
+    height: 14px;
+    stroke-width: 3;
+    color: #000;
+    background: transparent;
+    pointer-events: none;
+}
+
+.gk.gn .gn-tab[aria-current="page"] {
+    cursor: pointer;
+}
+
+.gk.gn .gn-tab[aria-current="page"]:hover .gn-xmark {
+    color: var(--k-red);
+}
+
+/* Buy > Pinned: the in-page strip hands over to the compact bar (same count + GST live there).
+   It collapses to zero height, so it takes no space while the compact bar is showing. */
+/* Buy > Pinned. Layout changes SNAP (no height transitions): animating the height of things above
+   the list moves the scroll position every frame, which made the compact bar flicker. */
+html:has(.bbm-pin-strip) {
+    overflow-anchor: none;
+    /* the browser must not nudge scroll when the layout above changes */
+}
+
+/* strip: removed from layout while the compact bar is showing */
+body:has(.gn[data-c="true"]) .bbm-pin-strip {
+    display: none;
+}
+
+/* nav: reserve the full height when expanded, only the bar height when compact */
+body:has(.bbm-pin-strip) nav.gk.gn {
+    min-height: 0;
+    height: var(--gn-full, auto);
+}
+
+/* compact: reserve the bar height plus a breathing gap, so the first row clears the bar and its shadow */
+body:has(.bbm-pin-strip) nav.gk.gn[data-c="true"] {
+    height: calc(var(--gn-bar, 64px) + 60px);
+}

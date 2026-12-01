@@ -43,26 +43,21 @@
     box-sizing: border-box
 }
 
-.sv h1,
-.sv h2,
-.sv h3,
-.sv h4,
-.sv p,
-.sv figure,
-.sv ul {
+/* Zero specificity everywhere, so Tailwind utilities inside the embedded feed always win */
+:where(.sv) :where(h1, h2, h3, h4, p, figure, ul) {
     margin: 0
 }
 
-.sv ul {
+:where(.sv) :where(ul) {
     padding: 0;
     list-style: none
 }
 
-.sv a {
+:where(.sv) :where(a) {
     color: inherit
 }
 
-.sv button {
+:where(.sv) :where(button) {
     font-family: var(--f);
     color: inherit
 }
