@@ -1,20 +1,75 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { UserPlus, MapPin, Receipt, Search, X, Plus } from "lucide-react";
+import { UserPlus, MapPin, Receipt, Search, X, Plus, Loader2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import useSalesRealtime from "../hooks/useSalesRealtime.js";
-import { fetchSalesCustomers } from "../utils/salesApi.js";
+import { fetchSalesCustomers, setCustomerCity } from "../utils/salesApi.js";
 import { toTitleCase } from "../components/growSeller/sellerHelpers.js";
 import SalesAddCustomerSheet from "../components/sales/SalesAddCustomerSheet.jsx";
 import SalesNewEnquirySheet from "../components/sales/SalesNewEnquirySheet.jsx";
 import { ContactManager } from "../components/sales/ContactFields.jsx";
+import "../components/sales/sales-city.css";
 
 const PAGE = 12;
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const mergeUnique = (prev, inc) => { const s = new Set(prev.map((i) => i.id)); return [...prev, ...inc.filter((i) => !s.has(i.id))]; };
 
-function Card({ c, token, say, onContacts, onEnquire }) {
+// The customer's city. From the GST records it is read-only; otherwise it can be typed (and is replaced by the GST city later).
+function CityLine({ c, token, say, onCity }) {
+    const [edit, setEdit] = useState(false);
+    const [val, setVal] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState("");
+
+    const open = () => { setVal(c.city || ""); setErr(""); setEdit(true); };
+    const save = async () => {
+        if (busy) return;
+        const v = val.trim();
+        if (v && v.length < 2) return setErr("Enter a valid city name.");
+        setBusy(true); setErr("");
+        const r = await setCustomerCity(token, c.id, v);
+        setBusy(false);
+        if (!r.success) return setErr(r.message || "Couldn't save the city.");
+        onCity(c.id, r.city || null);
+        setEdit(false);
+        say?.(r.message);
+    };
+    const onKey = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); save(); }
+        if (e.key === "Escape") setEdit(false);
+    };
+
+    if (edit) {
+        return (
+            <div className="ct-ed">
+                <div className="ct-ed-r">
+                    <input className="ct-in" value={val} maxLength={60} autoFocus autoComplete="off" placeholder="City, e.g. Surat" aria-label="City"
+                        onChange={(e) => { setVal(e.target.value); setErr(""); }} onKeyDown={onKey} />
+                    <button type="button" className="ct-btn" disabled={busy} onClick={() => setEdit(false)}>Cancel</button>
+                    <button type="button" className="ct-btn pri" disabled={busy} onClick={save}>{busy ? <Loader2 size={14} className="gk-spin" /> : "Save"}</button>
+                </div>
+                {err && <p className="ct-err" role="alert">{err}</p>}
+            </div>
+        );
+    }
+    if (c.city) {
+        return (
+            <div className="ct-line">
+                <span className="ct-loc" title={c.cityFromGst ? "From the GST records" : "Added by you"}><MapPin size={12} aria-hidden="true" />{c.city}</span>
+                {!c.cityFromGst && <button type="button" className="ct-lnk" onClick={open}>Edit</button>}
+            </div>
+        );
+    }
+    return (
+        <div className="ct-line">
+            <span className="ct-loc none"><MapPin size={12} aria-hidden="true" />City not set</span>
+            <button type="button" className="ct-lnk" onClick={open}>Add city</button>
+        </div>
+    );
+}
+
+function Card({ c, token, say, onContacts, onEnquire, onCity }) {
     const active = c.status === "active";
     return (
         <article className="gk-card gs-card">
@@ -22,6 +77,7 @@ function Card({ c, token, say, onContacts, onEnquire }) {
                 <span className="gk-pill" style={{ "--a": active ? "var(--k-gt)" : "var(--k-mute)" }}>{active ? "On BBM" : "Not on BBM yet"}</span>
             </h3>
             {c.gstin && <b className="q">GSTIN {c.gstin}</b>}
+            <CityLine key={`${c.id}:${c.city || ""}`} c={c} token={token} say={say} onCity={onCity} />
             <div className="gs-lines">
                 {c.addressLine && <span className="sc-addr"><MapPin size={15} />{c.addressLine}</span>}
                 {active && <span><Receipt size={15} />{c.ordersCount ? `${c.ordersCount} order${c.ordersCount === 1 ? "" : "s"}${c.lastOrderAt ? ` · last ${day(c.lastOrderAt)}` : ""}` : "No orders yet"}</span>}
@@ -103,6 +159,11 @@ export default function SalesCustomersPage() {
             : c)));
     }, []);
 
+    // The manual city of a card was saved: update that card at once.
+    const onCity = useCallback((id, city) => {
+        setItems((prev) => prev.map((c) => (c.id === id ? { ...c, city, cityFromGst: false } : c)));
+    }, []);
+
     const chips = [["all", "All", counts.all], ["active", "On BBM", counts.active], ["invited", "Not on BBM yet", counts.invited]];
 
     return (
@@ -130,11 +191,11 @@ export default function SalesCustomersPage() {
                 <div className="gs-list">{[0, 1, 2].map((i) => <div key={i} className="gk-skel" style={{ height: 150 }} />)}</div>
             ) : (
                 <div className="gs-list">
-                    {items.map((c) => <Card key={c.id} c={c} token={token} say={say} onContacts={onContacts} onEnquire={setEnquiryFor} />)}
+                    {items.map((c) => <Card key={c.id} c={c} token={token} say={say} onContacts={onContacts} onEnquire={setEnquiryFor} onCity={onCity} />)}
                     {!loading && !error && items.length === 0 && (
                         <div className="gk-empty" style={{ gridColumn: "1 / -1" }}>
                             <b>{q ? "No customers match your search" : "No customers yet"}</b>
-                            {q ? "Try a different name, contact or GST number." : "Add a business by its GST number. Customers your admin assigns to you show up here instantly."}
+                            {q ? "Try a different name, contact, city or GST number." : "Add a business by its GST number. Customers your admin assigns to you show up here instantly."}
                         </div>
                     )}
                 </div>

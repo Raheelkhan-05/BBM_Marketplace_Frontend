@@ -3,6 +3,8 @@
 //  CUSTOMER: pick one of your existing customers (search) -> or add a new one by GST number / company name + one or more contacts.
 //            A contact has an optional person name and a mobile number and/or an email. Contacts are optional here, but you
 //            need a GST number and at least one contact to send a quotation. They are saved on the customer with the first quotation.
+//            CITY: a new customer's city can be typed. It is used until the GST records provide a city, which then replaces it
+//            (a found GST city is shown read-only). Picked customers bring their own city.
 //  TYPE:     "Enquiry" (the customer asked for a product / price) or "Cold call / other" (no enquiry yet).
 //    Enquiry   -> tag a product from your company catalog (locked afterwards) or type its name, plus the quantity.
 //    Cold call -> a free text note about what happened. The product can be added later from the thread.
@@ -22,7 +24,7 @@ import "./sales-threads.cold.css";
 
 const NOTE_MAX = 4000;
 const QUICK_NOTES = ["Didn't pick up", "Call back later", "Not interested", "Interested, will share requirement", "Need to Visit", "Follow-up Required"];
-const blankCustomer = { mode: "pick", picked: null, gstin: "", name: "", fromGst: false };
+const blankCustomer = { mode: "pick", picked: null, gstin: "", name: "", city: "", fromGst: false };
 const justContact = ({ name, phone, email }) => ({ name, phone, email });
 
 // "Ravi · 98xxxxxx · a@b.com" for one contact, "3 contacts" for several.
@@ -47,6 +49,9 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
     const patchC = (patch) => { setC((s) => ({ ...s, ...patch })); touch(); };
     const form = useProductForm(token, { enabled: kind === "enquiry", onTouch: touch });
     const cold = kind === "cold_call";
+
+    // The city found in the GST records (shown read-only, and it replaces any typed city).
+    const gstCity = c.mode === "new" && gst.status === "ok" ? gst.city || "" : "";
 
     // ---- customers (the salesperson's own customers, same list as the Customers tab) ----
     const dCq = useDebounced(cSearch);
@@ -81,6 +86,7 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
             const g = cleanGstin(c.gstin);
             if (g && !GSTIN_RE.test(g)) e.gstin = "Enter all 15 characters of the GST number, or clear it.";
             if (!g && !c.name.trim()) e.name = "Enter the GST number or the company name.";
+            if (!gstCity && c.city.trim() && c.city.trim().length < 2) e.city = "Enter a valid city name.";
             const col = collectContacts(rows);
             if (!col.blank && !col.ok) e.rows = col.errors;   // contacts are optional, but a typed one must be valid
         }
@@ -98,8 +104,8 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
         if (Object.keys(ce).length || Object.keys(ne).length || !productOk) return;
 
         const cu = c.mode === "picked"
-            ? { customerGstin: c.picked.gstin || "", customerName: c.picked.name || "", contacts: (c.picked.contacts || []).map(justContact) }
-            : { customerGstin: cleanGstin(c.gstin), customerName: c.name.trim(), contacts: collectContacts(rows).list.map(justContact) };
+            ? { customerGstin: c.picked.gstin || "", customerName: c.picked.name || "", customerCity: c.picked.city || "", contacts: (c.picked.contacts || []).map(justContact) }
+            : { customerGstin: cleanGstin(c.gstin), customerName: c.name.trim(), customerCity: gstCity || c.city.trim(), contacts: collectContacts(rows).list.map(justContact) };
 
         setBusy(true); setFormErr("");
         const res = await createThread(token, cold
@@ -113,6 +119,10 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
     const gstHint = gst.status === "loading" ? "Finding the company…"
         : gst.status === "ok" ? "Company name filled from the GST number."
             : gst.status === "fail" ? "Couldn't find this GST number. Type the company name below." : "Optional. We fill in the company name from it.";
+
+    const cityHint = gstCity ? "Taken from the GST records."
+        : gst.status === "loading" ? "Checking the GST records…"
+            : "Optional. Lets you filter your enquiries by city. The GST city replaces this once we find one.";
 
     const picked = c.picked;
 
@@ -134,6 +144,7 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
                             <span className="st-prod-t">
                                 <b>{picked.name}</b>
                                 {picked.gstin && <small>GSTIN {picked.gstin}</small>}
+                                {picked.city && <small>{picked.city}</small>}
                                 <small>{contactsLine(picked.contacts) || "No contact saved yet. You can add one in the thread."}</small>
                             </span>
                             <button type="button" className="st-lnk" onClick={backToSearch}>Change</button>
@@ -150,7 +161,7 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
                                         <span className="st-av">{initialOf(i.name)}</span>
                                         <span className="st-prod-t">
                                             <b>{i.name}</b>
-                                            <small>{[i.gstin ? `GSTIN ${i.gstin}` : null, i.status === "active" ? "On BBM" : null].filter(Boolean).join(" · ")}</small>
+                                            <small>{[i.gstin ? `GSTIN ${i.gstin}` : null, i.city || null, i.status === "active" ? "On BBM" : null].filter(Boolean).join(" · ")}</small>
                                             {i.contacts?.length > 0 && <small>{contactsLine(i.contacts)}</small>}
                                         </span>
                                     </button>
@@ -181,6 +192,14 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
                                     onChange={(e) => patchC({ name: e.target.value, fromGst: false })} />
                                 {c.fromGst && <p className="st-hint">From the GST records. The saved name always comes from the GST number.</p>}
                                 {errors.name && <p className="st-err">{errors.name}</p>}
+                            </div>
+
+                            <div className="st-f">
+                                <label htmlFor="ne-city">City</label>
+                                <input id="ne-city" className="st-in" value={gstCity || c.city} maxLength={60} autoComplete="off"
+                                    disabled={!!gstCity} placeholder="e.g. Surat"
+                                    onChange={(e) => { patchC({ city: e.target.value }); setErrors((x) => ({ ...x, city: undefined })); }} />
+                                <p className="st-hint">{errors.city ? <span className="st-err">{errors.city}</span> : cityHint}</p>
                             </div>
 
                             <p className="st-sec">Contacts (optional)</p>

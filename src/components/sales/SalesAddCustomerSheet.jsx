@@ -9,6 +9,7 @@ const IDLE = { state: "idle", data: null, error: "" };
 export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
     const [gstin, setGstin] = useState("");
     const [look, setLook] = useState(IDLE);       // idle | checking | ok | error
+    const [city, setCity] = useState("");         // typed city: used until the GST records provide one
     const [rows, setRows] = useState(() => [blankContact()]);
     const [touched, setTouched] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -44,7 +45,12 @@ export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
     const col = collectContacts(rows);
     const errs = { ...col.errors };
     if (col.blank && !touched && rows[0]) delete errs[rows[0].key];
-    const ready = look.state === "ok" && col.ok;
+
+    const f = look.data;
+    const gstCity = look.state === "ok" ? (f?.city || "") : "";      // the GST city replaces anything typed
+    const typedCity = city.trim();
+    const cityOk = !!gstCity || !typedCity || typedCity.length >= 2;
+    const ready = look.state === "ok" && col.ok && cityOk;
 
     const save = async () => {
         setTouched(true);
@@ -52,14 +58,17 @@ export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
         saving.current = true; setBusy(true); setError("");
         let r;
         try {
-            r = await addSalesCustomer(token, { gstin, contacts: col.list.map(({ name, phone, email }) => ({ name, phone, email })) });
+            r = await addSalesCustomer(token, {
+                gstin,
+                city: gstCity ? "" : typedCity,
+                contacts: col.list.map(({ name, phone, email }) => ({ name, phone, email })),
+            });
         } catch { r = { success: false, message: "Couldn't add this customer." }; }
         saving.current = false; setBusy(false);
         if (!r.success) return setError(r.message || "Couldn't add this customer.");
         onAdded(r.message);
     };
 
-    const f = look.data;
     return (
         <div className="gk gk-shade" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
             <div className="gk-sheet" role="dialog" aria-modal="true" aria-label="Add customer" style={{ maxHeight: "92dvh" }}>
@@ -86,6 +95,16 @@ export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
                                 {f.addressLine && <small>{f.addressLine}</small>}
                             </div>
                         )}
+
+                        <div className="gk-field">
+                            <label htmlFor="sc-city">City (optional)</label>
+                            <input id="sc-city" className="gk-inp" maxLength={60} autoComplete="off" placeholder="e.g. Surat"
+                                value={gstCity || city} disabled={!!gstCity}
+                                onChange={(e) => { setCity(e.target.value); setError(""); }} />
+                            {!cityOk
+                                ? <span className="gs-err" role="alert">Enter a valid city name.</span>
+                                : <span className="gs-hint">{gstCity ? "Taken from the GST records." : "Enter it until the GST records provide a city. The GST city replaces it."}</span>}
+                        </div>
 
                         <ContactRowsEditor rows={rows} errors={errs} idPrefix="ac"
                             onChange={(next) => { setRows(next); setError(""); }} />

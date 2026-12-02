@@ -264,7 +264,7 @@ function App() {
                     <Route path="customers" element={<SalesCustomersPage />} />
                     <Route path="enquiries" element={<SalesEnquiriesPage />} />
                     <Route path="enquiries/:threadId" element={<SalesThreadPage />} />
-                    <Route path="pipeline" element={<SalesPipelinePage />} />
+                    {/* <Route path="pipeline" element={<SalesPipelinePage />} /> */}
                     <Route path="order-book" element={<SalesOrderBookPage />} />
                     <Route path="order-book/:id" element={<SalesOrderBookDetailPage />} />
                   </Route>

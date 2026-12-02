@@ -1,5 +1,6 @@
 // The salesperson's own enquiry threads, newest activity first.
 // Lead heat (Hot / Warm / Cold / Dead) is set from each row and filterable in SQL on the server.
+// City: every row shows its city, and the list can be filtered by one or many cities (server side).
 // Opens instantly from cache and refreshes quietly; hovering/touching a row warms up its thread.
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
@@ -9,14 +10,16 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useSocket } from "../context/SocketContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import useRfqLive from "../hooks/useRfqLive.js";
-import { fetchThreadList, setThreadHeat } from "../utils/salesExtrasApi.js";
+import { fetchThreadList, fetchThreadCities, setThreadHeat } from "../utils/salesExtrasApi.js";
 import { cacheGet, cacheSet, nsOf, prefetchThread } from "../utils/salesThreadCache.js";
 import { HEATS, HEAT_BY, EMPTY_HEAT, matchHeat } from "../components/sales/salesHeat.jsx";
 import SalesNewEnquirySheet from "../components/sales/SalesNewEnquirySheet.jsx";
+import SalesCityFilter from "../components/sales/SalesCityFilter.jsx";
 import "../components/sales/sales-threads.css";
 import "../components/sales/sales-threads.cold.css";
 import "../components/sales/sales-chat.css";
 import "../components/sales/sales-heat.css";
+import "../components/sales/sales-city.css";
 
 const PAGE = 15;
 const MAX_PAGE = 100; // server cap
@@ -65,9 +68,9 @@ const ThreadRow = memo(function ThreadRow({ t, onWarm, onHeat }) {
                         )}
                         <time dateTime={t.lastActivityAt}>{listTime(t.lastActivityAt)}</time>
                     </span>
-                    {t.city && (
-                        <span className="st-row-city"><MapPin size={12} aria-hidden="true" />{t.city}</span>
-                    )}
+                    <span className={`ct-loc${t.city ? "" : " none"}`} title={t.city ? `City: ${t.city}` : "No city added yet"}>
+                        <MapPin size={12} aria-hidden="true" />{t.city || "City not set"}
+                    </span>
                     <span className="st-row-2">
                         {hasProduct ? `${t.productName} · ${qty(t.quantity)} ${t.unit}` : <span className="st-noprod-t">No product yet</span>}
                     </span>
@@ -114,6 +117,8 @@ export default function SalesEnquiriesPage() {
     const [q, setQ] = useState("");
     const [filter, setFilter] = useState("all");
     const [heat, setHeat] = useState("");            // "" | hot | warm | cold | dead | none
+    const [cities, setCities] = useState([]);        // selected city names ("__none" = no city)
+    const [cityOpts, setCityOpts] = useState({ list: [], none: 0 });
     const [items, setItems] = useState([]);
     const [total, setTotal] = useState(0);
     const [counts, setCounts] = useState(EMPTY_COUNTS);
@@ -124,8 +129,11 @@ export default function SalesEnquiriesPage() {
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
 
+    const cityParam = cities.join("|");
+
     const abortRef = useRef(null);
     const seqRef = useRef(0);
+    const citySeq = useRef(0);
     const itemsRef = useRef([]); itemsRef.current = items;
     const filterRef = useRef(filter); filterRef.current = filter;
     const heatRef = useRef(heat); heatRef.current = heat;
@@ -152,7 +160,7 @@ export default function SalesEnquiriesPage() {
         abortRef.current?.abort();
         const ctl = new AbortController(); abortRef.current = ctl;
         const my = ++seqRef.current;
-        const key = `${nsOf(token)}|list|${q}|${filter}|${heat}`;
+        const key = `${nsOf(token)}|list|${q}|${filter}|${heat}|${cityParam}`;
 
         let have = itemsRef.current.length;
         if (!append && !silent) {
@@ -169,7 +177,7 @@ export default function SalesEnquiriesPage() {
         if (append) setLoadingMore(true); else if (!silent) { setError(""); setLoading(true); }
         try {
             const limit = silent && !append ? Math.min(Math.max(PAGE, have), MAX_PAGE) : PAGE;
-            const res = await fetchThreadList(token, { q, status: filter === "all" ? "" : filter, heat, limit, offset, signal: ctl.signal });
+            const res = await fetchThreadList(token, { q, status: filter === "all" ? "" : filter, heat, cities: cityParam, limit, offset, signal: ctl.signal });
             if (my !== seqRef.current) return;
             if (!res.success) { if (!silent) { setError(res.message || "Couldn't load your enquiries."); setHasMore(false); } return; }
             const incoming = fix(res.items || []);
@@ -189,19 +197,31 @@ export default function SalesEnquiriesPage() {
         } finally {
             if (my === seqRef.current) { setLoading(false); setLoadingMore(false); }
         }
-    }, [token, q, filter, heat]);
+    }, [token, q, filter, heat, cityParam]);
 
     const loadRef = useRef(load); loadRef.current = load;
     useEffect(() => { if (!token) return undefined; load(0, false); return () => abortRef.current?.abort(); }, [load, token]);
-    useRfqLive(() => loadRef.current(0, false, true), { enabled: !!token });
+
+    // The cities that exist across my enquiries (for the filter), refreshed quietly together with the list.
+    const loadCities = useCallback(async () => {
+        const my = ++citySeq.current;
+        const res = await fetchThreadCities(token);
+        if (my !== citySeq.current || !res.success) return;
+        setCityOpts({ list: res.cities || [], none: res.none || 0 });
+    }, [token]);
+    const loadCitiesRef = useRef(loadCities); loadCitiesRef.current = loadCities;
+    useEffect(() => { if (token) loadCities(); }, [token, loadCities]);
+
+    const refresh = useCallback(() => { loadRef.current(0, false, true); loadCitiesRef.current(); }, []);
+    useRfqLive(refresh, { enabled: !!token });
 
     useEffect(() => {
         if (!socket || !token) return undefined;
         let t;
-        const fire = () => { clearTimeout(t); t = setTimeout(() => loadRef.current(0, false, true), 400); };
+        const fire = () => { clearTimeout(t); t = setTimeout(refresh, 400); };
         CHAT_EVENTS.forEach((e) => socket.on(e, fire));
         return () => { clearTimeout(t); CHAT_EVENTS.forEach((e) => socket.off(e, fire)); };
-    }, [socket, token]);
+    }, [socket, token, refresh]);
 
     useEffect(() => () => clearTimeout(reloadT.current), []);
 
@@ -244,23 +264,27 @@ export default function SalesEnquiriesPage() {
     }, [token, say]);
 
     const heatLabel = heat === "none" ? "unrated" : heat ? HEAT_BY[heat].label.toLowerCase() : "";
+    const hasCity = cities.length > 0;
+    const cityNote = !hasCity ? "" : cities.length === 1 ? ` in ${cities[0] === "__none" ? "no city" : cities[0]}` : ` in ${cities.length} cities`;
     const emptyTitle = q ? "No enquiries match your search"
-        : heat ? `No ${heatLabel} enquiries`
-            : filter === "unread" ? "You're all caught up"
-                : filter === "reminder" ? "No reminders set"
-                    : filter === "cold" ? "No cold calls logged"
-                        : filter === "won" ? "No won enquiries yet"
-                            : filter === "lost" ? "No lost enquiries"
-                                : filter === "open" ? "No open enquiries" : "No enquiries yet";
+        : hasCity ? `No enquiries${cityNote}`
+            : heat ? `No ${heatLabel} enquiries`
+                : filter === "unread" ? "You're all caught up"
+                    : filter === "reminder" ? "No reminders set"
+                        : filter === "cold" ? "No cold calls logged"
+                            : filter === "won" ? "No won enquiries yet"
+                                : filter === "lost" ? "No lost enquiries"
+                                    : filter === "open" ? "No open enquiries" : "No enquiries yet";
     const emptyText = q ? "Try a different company, product, city or GST number."
-        : heat ? "Change the heat on an enquiry from the list, or pick another filter."
-            : filter === "unread" ? "When an admin or teammate writes in one of your enquiries, it will show up here until you open it."
-                : filter === "reminder" ? "Open an enquiry, tap + and choose Set reminder. Reminders clear when you add an update."
-                    : filter === "cold" ? "Tap New enquiry, choose Cold call / other, and log the call. Add the product later when they ask for one."
-                        : filter === "won" ? "Enquiries you mark as won will show up here."
-                            : filter === "lost" ? "Enquiries you mark as lost will show up here."
-                                : filter === "open" ? "Everything is closed. Start a new enquiry when a customer asks for a price."
-                                    : "When a customer asks for a price, start an enquiry. Spoke to someone who isn't ready yet? Log it as a cold call.";
+        : hasCity ? "Nothing matches the selected cities with your other filters. Change or clear the city filter."
+            : heat ? "Change the heat on an enquiry from the list, or pick another filter."
+                : filter === "unread" ? "When an admin or teammate writes in one of your enquiries, it will show up here until you open it."
+                    : filter === "reminder" ? "Open an enquiry, tap + and choose Set reminder. Reminders clear when you add an update."
+                        : filter === "cold" ? "Tap New enquiry, choose Cold call / other, and log the call. Add the product later when they ask for one."
+                            : filter === "won" ? "Enquiries you mark as won will show up here."
+                                : filter === "lost" ? "Enquiries you mark as lost will show up here."
+                                    : filter === "open" ? "Everything is closed. Start a new enquiry when a customer asks for a price."
+                                        : "When a customer asks for a price, start an enquiry. Spoke to someone who isn't ready yet? Log it as a cold call.";
 
     return (
         <div className="gd st-listpage">
@@ -271,7 +295,7 @@ export default function SalesEnquiriesPage() {
 
             <label className="st-srch st-srch-l" style={{ marginTop: 14 }}>
                 <Search size={16} aria-hidden="true" />
-                <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search by company, product or GST number" aria-label="Search enquiries" />
+                <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search by company, product, city or GST number" aria-label="Search enquiries" />
                 {qInput && <button type="button" aria-label="Clear search" onClick={() => setQInput("")}><X size={14} /></button>}
             </label>
 
@@ -298,7 +322,9 @@ export default function SalesEnquiriesPage() {
                 </button>
             </div>
 
-            {!loading && !error && <p className="gd-note">{total} enquir{total === 1 ? "y" : "ies"}</p>}
+            <SalesCityFilter value={cities} onChange={setCities} options={cityOpts.list} noneCount={cityOpts.none} />
+
+            {!loading && !error && <p className="gd-note">{total} enquir{total === 1 ? "y" : "ies"}{cityNote}</p>}
 
             {loading && items.length === 0 ? (
                 <div className="st-list">{[0, 1, 2, 3].map((i) => <div key={i} className="st-sk tall" />)}</div>
@@ -311,7 +337,8 @@ export default function SalesEnquiriesPage() {
                     <Inbox size={22} />
                     <b>{emptyTitle}</b>
                     {emptyText}
-                    {!q && !heat && filter === "all" && <button type="button" className="st-btn pri" onClick={() => setCreating(true)}><Plus size={16} />New enquiry</button>}
+                    {hasCity && <button type="button" className="st-btn" onClick={() => setCities([])}>Clear city filter</button>}
+                    {!q && !heat && !hasCity && filter === "all" && <button type="button" className="st-btn pri" onClick={() => setCreating(true)}><Plus size={16} />New enquiry</button>}
                 </div>
             )}
 

@@ -32,21 +32,22 @@ const pickName = (r) => {
     return String(c.name ?? c.tradeName ?? c.trade_name ?? c.legalName ?? c.legal_name ?? c.businessName ?? c.business_name ?? c.tradeNam ?? c.lgnm ?? "").trim();
 };
 
-// Fetches the company name for a GST number. status: idle | loading | ok | fail
+// Fetches the company name (and city, when the GST records have one) for a GST number.
+// status: idle | loading | ok | fail
 export function useGstLookup(token) {
-    const [state, setState] = useState({ status: "idle", name: "" });
+    const [state, setState] = useState({ status: "idle", name: "", city: "" });
     const seq = useRef(0);
     const run = useCallback(async (raw) => {
         const gstin = cleanGstin(raw);
         const my = ++seq.current;
-        if (!GSTIN_RE.test(gstin)) { setState({ status: "idle", name: "" }); return ""; }
-        setState({ status: "loading", name: "" });
+        if (!GSTIN_RE.test(gstin)) { setState({ status: "idle", name: "", city: "" }); return ""; }
+        setState({ status: "loading", name: "", city: "" });
         const res = await lookupSalesCustomer(token, gstin);
         if (my !== seq.current) return "";
         const name = res?.success ? pickName(res) : "";
-        setState(name ? { status: "ok", name } : { status: "fail", name: "" });
+        setState(name ? { status: "ok", name, city: String(res?.city || "").trim() } : { status: "fail", name: "", city: "" });
         return name;
     }, [token]);
-    const reset = useCallback(() => { seq.current++; setState({ status: "idle", name: "" }); }, []);
+    const reset = useCallback(() => { seq.current++; setState({ status: "idle", name: "", city: "" }); }, []);
     return { ...state, run, reset };
 }

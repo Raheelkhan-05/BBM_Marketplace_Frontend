@@ -23,8 +23,11 @@ export const fetchSalesSummary = (token, signal) => call("/sales/summary", { tok
 export const fetchSalesCustomers = (token, { q, filter, limit, offset, signal } = {}) =>
     call("/sales/customers", { token, signal, params: { q, filter, limit, offset } });
 export const lookupSalesCustomer = (token, gstin) => call("/sales/customers/lookup", { token, method: "POST", body: { gstin } });
-// payload: { gstin, contacts: [{ name?, phone?, email? }] }
+// payload: { gstin, city?, contacts: [{ name?, phone?, email? }] }
 export const addSalesCustomer = (token, payload) => call("/sales/customers", { token, method: "POST", body: payload });
+// Manual city for a customer without a GST city ("" clears it). Resolves { success, city, message }.
+export const setCustomerCity = (token, customerId, city) =>
+    call(`/sales/customers/${customerId}/city`, { token, method: "PATCH", body: { city } });
 
 // contacts of one customer. Each call resolves { success, contact, contacts (the full updated list), message }.
 export const addCustomerContact = (token, customerId, payload) =>
