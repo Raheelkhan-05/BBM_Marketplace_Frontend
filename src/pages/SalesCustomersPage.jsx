@@ -8,6 +8,7 @@ import { fetchSalesCustomers, setCustomerCity } from "../utils/salesApi.js";
 import { toTitleCase } from "../components/growSeller/sellerHelpers.js";
 import SalesAddCustomerSheet from "../components/sales/SalesAddCustomerSheet.jsx";
 import SalesNewEnquirySheet from "../components/sales/SalesNewEnquirySheet.jsx";
+import SalesEnquiryHistory from "../components/sales/SalesEnquiryHistory.jsx";
 import { ContactManager } from "../components/sales/ContactFields.jsx";
 import "../components/sales/sales-city.css";
 
@@ -76,7 +77,7 @@ function Card({ c, token, say, onContacts, onEnquire, onCity }) {
             <h3>{toTitleCase(c.name)}
                 <span className="gk-pill" style={{ "--a": active ? "var(--k-gt)" : "var(--k-mute)" }}>{active ? "On BBM" : "Not on BBM yet"}</span>
             </h3>
-            {c.gstin && <b className="q">GSTIN {c.gstin}</b>}
+            <b className="q">{c.gstin ? `GSTIN ${c.gstin}` : "No GST number yet"}</b>
             <CityLine key={`${c.id}:${c.city || ""}`} c={c} token={token} say={say} onCity={onCity} />
             <div className="gs-lines">
                 {c.addressLine && <span className="sc-addr"><MapPin size={15} />{c.addressLine}</span>}
@@ -85,6 +86,10 @@ function Card({ c, token, say, onContacts, onEnquire, onCity }) {
             <div style={{ marginTop: 12 }}>
                 <ContactManager token={token} customer={c} onContacts={onContacts} say={say} />
             </div>
+            {/* collapsed; the list loads when opened and is reloaded when the number of enquiries changes */}
+            {c.enquiriesCount > 0 && (
+                <SalesEnquiryHistory key={`${c.id}:${c.enquiriesCount}`} token={token} gstin={c.gstin || ""} name={c.name || ""} count={c.enquiriesCount} lazy />
+            )}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 12 }}>
                 <small>Added {day(c.addedAt)}</small>
                 <button type="button" className="gk-btn go" onClick={() => onEnquire(c)}><Plus size={15} />New enquiry</button>

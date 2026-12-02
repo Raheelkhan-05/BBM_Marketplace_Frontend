@@ -1,26 +1,32 @@
 // src/components/sales/SalesNewEnquirySheet.jsx
 // Start an enquiry or log a call.
 //  CUSTOMER: pick one of your existing customers (search) -> or add a new one by GST number / company name + one or more contacts.
-//            A contact has an optional person name and a mobile number and/or an email. Contacts are optional here, but you
-//            need a GST number and at least one contact to send a quotation. They are saved on the customer with the first quotation.
+//            A contact has an optional person name and a mobile number and/or an email.
+//            Every new customer is SAVED with these contacts and city when the enquiry is created (also without a GST number),
+//            so next time they can simply be searched and picked with all their contacts. A GST number is only needed to send a quotation.
 //            CITY: a new customer's city can be typed. It is used until the GST records provide a city, which then replaces it
 //            (a found GST city is shown read-only). Picked customers bring their own city.
+//            HISTORY: once a customer is chosen, a collapsed "Past enquiries" list shows what they asked for before.
 //  TYPE:     "Enquiry" (the customer asked for a product / price) or "Cold call / other" (no enquiry yet).
 //    Enquiry   -> tag a product from your company catalog (locked afterwards) or type its name, plus the quantity.
+//                 If the customer already has an open (or very recent) enquiry for the same product, the server answers
+//                 409 "duplicate": the existing ones are shown and the person confirms with "Create anyway".
 //    Cold call -> a free text note about what happened. The product can be added later from the thread.
 // `initialCustomer` pre-selects a customer (used from the Customers page).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Loader2, BadgeCheck, UserPlus, PhoneCall, MessageSquareText } from "lucide-react";
+import { X, Loader2, BadgeCheck, UserPlus, PhoneCall, MessageSquareText, AlertTriangle } from "lucide-react";
 import { createThread } from "../../utils/salesThreadApi.js";
 import { fetchSalesCustomers } from "../../utils/salesApi.js";
 import { useSheetBehavior, useGstLookup } from "../../hooks/useSalesSheet.js";
 import { GSTIN_RE, cleanGstin, initialOf } from "./salesThreadFmt.js";
 import { ContactRowsEditor, blankContact, collectContacts } from "./ContactFields.jsx";
 import { SearchList, useDebounced, useRemoteList, useProductForm, ProductFields, LIST_PAGE } from "./SalesProductFields.jsx";
+import SalesEnquiryHistory, { HistoryRows } from "./SalesEnquiryHistory.jsx";
 import "./sales-threads.css";
 import "../orderBook/order-book.css";
 import "./sales-threads.cold.css";
+import "./sales-history.css";
 
 const NOTE_MAX = 4000;
 const QUICK_NOTES = ["Didn't pick up", "Call back later", "Not interested", "Interested, will share requirement", "Need to Visit", "Follow-up Required"];
@@ -43,15 +49,25 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [formErr, setFormErr] = useState("");
+    const [dup, setDup] = useState(null);            // existing enquiries the server found for this customer + product
+    const dupRef = useRef(null);
     const gst = useGstLookup(token);
 
-    const touch = useCallback(() => setFormErr(""), []);
+    // Any edit clears the error and the duplicate warning (the next save checks again).
+    const touch = useCallback(() => { setFormErr(""); setDup(null); }, []);
     const patchC = (patch) => { setC((s) => ({ ...s, ...patch })); touch(); };
     const form = useProductForm(token, { enabled: kind === "enquiry", onTouch: touch });
     const cold = kind === "cold_call";
 
+    useEffect(() => { if (dup) dupRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [dup]);
+
     // The city found in the GST records (shown read-only, and it replaces any typed city).
     const gstCity = c.mode === "new" && gst.status === "ok" ? gst.city || "" : "";
+
+    // Whose past enquiries to show: the picked customer, or a new customer once a full GST number is typed.
+    const histGstin = c.mode === "picked" ? (c.picked?.gstin || "")
+        : c.mode === "new" && GSTIN_RE.test(cleanGstin(c.gstin)) ? cleanGstin(c.gstin) : "";
+    const histName = c.mode === "picked" && !histGstin ? (c.picked?.name || "") : "";
 
     // ---- customers (the salesperson's own customers, same list as the Customers tab) ----
     const dCq = useDebounced(cSearch);
@@ -73,7 +89,7 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
 
     const pickCustomer = (cu) => { setC({ ...blankCustomer, mode: "picked", picked: cu }); setErrors((e) => ({ ...e, customer: undefined })); touch(); };
     const startNew = () => { setC({ ...blankCustomer, mode: "new" }); setRows([blankContact()]); touch(); };
-    const backToSearch = () => { setC({ ...blankCustomer }); setRows([blankContact()]); gst.reset(); };
+    const backToSearch = () => { setC({ ...blankCustomer }); setRows([blankContact()]); gst.reset(); touch(); };
     const changeRows = (next) => { setRows(next); setErrors((e) => ({ ...e, rows: undefined })); touch(); };
 
     const chooseKind = (k) => { setKind(k); setErrors({}); touch(); };
@@ -93,7 +109,8 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
         return e;
     };
 
-    const submit = async () => {
+    // confirm = true: the person saw the duplicate warning and chose "Create anyway".
+    const submit = async (confirm = false) => {
         if (busy) return;
         const ce = validateCustomer();
         const ne = {};
@@ -107,12 +124,17 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
             ? { customerGstin: c.picked.gstin || "", customerName: c.picked.name || "", customerCity: c.picked.city || "", contacts: (c.picked.contacts || []).map(justContact) }
             : { customerGstin: cleanGstin(c.gstin), customerName: c.name.trim(), customerCity: gstCity || c.city.trim(), contacts: collectContacts(rows).list.map(justContact) };
 
-        setBusy(true); setFormErr("");
-        const res = await createThread(token, cold
+        const payload = cold
             ? { ...cu, kind: "cold_call", note: note.trim() }
-            : { ...cu, kind: "enquiry", ...form.payload() });
+            : { ...cu, kind: "enquiry", ...form.payload(), ...(confirm ? { confirmDuplicate: true } : {}) };
+
+        setBusy(true); setFormErr("");
+        const res = await createThread(token, payload);
         setBusy(false);
-        if (!res.success) return setFormErr(res.message || (cold ? "Couldn't log this call. Please try again." : "Couldn't create the enquiry. Please try again."));
+        if (!res.success) {
+            if (res.code === "duplicate" && res.existing?.length) { setDup(res.existing); return; }
+            return setFormErr(res.message || (cold ? "Couldn't log this call. Please try again." : "Couldn't create the enquiry. Please try again."));
+        }
         onCreated?.(res.thread);
     };
 
@@ -143,7 +165,7 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
                             <span className="st-av">{initialOf(picked.name)}</span>
                             <span className="st-prod-t">
                                 <b>{picked.name}</b>
-                                {picked.gstin && <small>GSTIN {picked.gstin}</small>}
+                                <small>{picked.gstin ? `GSTIN ${picked.gstin}` : "No GST number yet"}</small>
                                 {picked.city && <small>{picked.city}</small>}
                                 <small>{contactsLine(picked.contacts) || "No contact saved yet. You can add one in the thread."}</small>
                             </span>
@@ -161,7 +183,7 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
                                         <span className="st-av">{initialOf(i.name)}</span>
                                         <span className="st-prod-t">
                                             <b>{i.name}</b>
-                                            <small>{[i.gstin ? `GSTIN ${i.gstin}` : null, i.city || null, i.status === "active" ? "On BBM" : null].filter(Boolean).join(" · ")}</small>
+                                            <small>{[i.gstin ? `GSTIN ${i.gstin}` : "No GST number yet", i.city || null, i.status === "active" ? "On BBM" : null].filter(Boolean).join(" · ")}</small>
                                             {i.contacts?.length > 0 && <small>{contactsLine(i.contacts)}</small>}
                                         </span>
                                     </button>
@@ -204,9 +226,14 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
 
                             <p className="st-sec">Contacts (optional)</p>
                             <ContactRowsEditor rows={rows} onChange={changeRows} errors={errors.rows || {}} idPrefix="ne-c" />
-                            <p className="st-hint">Add everyone you deal with: the person's name is optional, but each contact needs a mobile number or an email. You need the GST number and at least one contact to send a quotation. This customer is added to your customers, with all these contacts, when you send it.</p>
+                            <p className="st-hint">Add everyone you deal with: the person's name is optional, but each contact needs a mobile number or an email. This customer is saved to your customers with these contacts, so next time you can just search for them and pick them. You need the GST number and at least one contact to send a quotation.</p>
                             <button type="button" className="st-lnk" onClick={backToSearch}>Search my customers instead</button>
                         </>
+                    )}
+
+                    {/* what this customer asked for before (collapsed; hidden when there is nothing) */}
+                    {(histGstin || histName) && (
+                        <SalesEnquiryHistory key={histGstin || histName} token={token} gstin={histGstin} name={histName} newTab />
                     )}
 
                     {/* ------------------------------ type ------------------------------ */}
@@ -239,13 +266,27 @@ export default function SalesNewEnquirySheet({ token, onClose, onCreated, initia
                     )}
 
                     {!cold && <ProductFields form={form} idPrefix="ne" />}
+
+                    {/* duplicate warning: shown after Create enquiry when the same product is already open / recent for this customer */}
+                    {dup && (
+                        <div className="eh-dup" role="alert" ref={dupRef}>
+                            <p className="eh-dup-h">
+                                <AlertTriangle size={16} aria-hidden="true" />
+                                {dup.some((d) => d.state === "open")
+                                    ? "This customer already has an open enquiry for this product."
+                                    : "A recent enquiry for this product already exists for this customer."}
+                            </p>
+                            <HistoryRows items={dup} newTab />
+                            <p className="eh-dup-f">If this is a new requirement, tap Create anyway. Otherwise open the existing enquiry and add an update there.</p>
+                        </div>
+                    )}
                 </div>
 
                 <div className="st-sh-f">
                     {formErr && <p className="st-err st-ferr" role="alert">{formErr}</p>}
                     <button type="button" className="st-btn" disabled={busy} onClick={onClose}>Cancel</button>
-                    <button type="button" className="st-btn pri" disabled={busy || gst.status === "loading"} onClick={submit}>
-                        {busy ? <Loader2 size={16} className="st-spin" /> : null}{cold ? "Submit" : "Create enquiry"}
+                    <button type="button" className="st-btn pri" disabled={busy || gst.status === "loading"} onClick={() => submit(!!dup)}>
+                        {busy ? <Loader2 size={16} className="st-spin" /> : null}{cold ? "Submit" : dup ? "Create anyway" : "Create enquiry"}
                     </button>
                 </div>
             </div>
