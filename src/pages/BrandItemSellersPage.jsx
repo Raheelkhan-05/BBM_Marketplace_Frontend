@@ -4,72 +4,30 @@
 // (seller_product_submissions, via catalog_brand_item_sellers so it can
 // never leak a different variant's sellers in).
 //
-// SELLER SEARCH + FILTERS (this revision):
-//   - The Header shows the search bar, Deliver to and GST on this route. Its search box is wired
-//     to SellerSearchContext, so typing there filters THIS list (seller name / city / state).
-//   - Filters: In stock, Freight included, Delivers to me, In my state, MOQ up to N, Delivery within N days.
-//   - Sellers arrive in pages, so while a search / filter is active the page loads every seller in the
-//     background (60 at a time, up to 600) and filters client-side; a progress line shows it.
-//   - GST uses the global switch (useHomeFilters) so Home and this page always agree.
-//   - Product info: when the router state has none (refresh / shared link) the panel loads it from
-//     GET /catalog/brand-items/:idOrSlug via fetchBrandItemInfo.
+// LAYOUT (marketplace style):
+//   - Wide page (max 1680px). Left: sticky product card (gallery, facts, Specs, Sell).
+//     Right: ONE seller table (Seller | Min order | Delivery | Price | Action) on lg+,
+//     stacked rows with "Swipe to buy" on mobile.
+//   - Sticky toolbar sits under the global Header (--bbm-header-h): count, sort, filters.
 //
-// REDESIGN (previous revision) — visual + layout only, data logic is unchanged:
-//   - PRODUCT CONTEXT: the page now opens with the product you picked:
-//     image (tap to zoom), name + info icon (opens BrandItemDetailModal with the
-//     full specs), brand / model, category, packaging. Desktop: sticky left
-//     panel. Mobile: compact card on top.
-//     If the page is opened by URL / refresh (no router `state.brandItem`), the
-//     panel falls back to anything the sellers response carries (res.brandItem /
-//     res.brand_item / res.product) and to pack info from the first seller; the info
-//     modal always works because it loads by id.
-//   - THEME: same action colours as the Home feed (orange buy, blue sell, green GST),
-//     seller rows are separate cards instead of one faded full-width list.
-//   - The page sits under the global sticky Header, so sticky parts use
-//     top: var(--bbm-header-h) instead of 0. No min-h-screen (it pushed the footer away).
-//   - GST toggle now shows with a single seller too; sort tabs only when > 1 seller.
-//   - Error state has a retry button.
+// DATA / BEHAVIOUR (unchanged):
+//   - Header search box -> SellerSearchContext filters this list (name / city / state).
+//   - Filters: In stock, Freight included, Delivers to me, In my state, MOQ up to N,
+//     Delivery within N days. While a search/filter is active the page loads every seller
+//     in the background (60 at a time, up to 600) and filters client-side.
+//   - GST uses the global switch (useHomeFilters), shared with Home.
+//   - Product info: router state, then sellers response, then GET /catalog/brand-items/:idOrSlug.
+//   - Sort tabs: Min MOQ / Best price / Fastest delivery ("Best price" is client-side).
+//   - Login-gated pricing, mobile slide-to-buy, out-of-stock sinks, NOT DELIVERABLE,
+//     own-listing price/promotion editor, realtime listing:update + reconcile + poll.
 //
-// This page mirrors HomeProductFeed's inline SellerDropdown (the pricing /
-// deliverability / own-listing helpers below are intentionally identical copies):
-//
-//   - Three sort tabs (Min MOQ / Best price / Fastest delivery). "Min MOQ"
-//     and "Fastest delivery" are sorted SERVER-SIDE; "Best price" is sorted
-//     client-side over the loaded pages (known, accepted limitation).
-//     "Fastest delivery" only shows once the buyer's destination is known.
-//   - GST with/without toggle, slab + quantity-discount price resolution.
-//   - Price labels exactly like the feed ("/Pc", "/10 Pc", "/50 Pc"; the
-//     pack row is skipped when a pack is 1 unit).
-//   - Login-gated pricing (blurred prices + "Login to view").
-//   - Mobile (< md): price + "Swipe to buy" slider; row taps are swallowed
-//     so the slider is the only way to start a purchase. md+: "Buy now".
-//   - Buying opens BuyNowModal straight away; BuyNowModal resolves the
-//     shipping address + transport preference itself (same as the feed).
-//   - Out-of-stock sellers sink to the bottom under an "Out of stock" label.
-//   - Sellers that don't ship to the buyer's selected address show
-//     "NOT DELIVERABLE" with no buy action (module-level 60s cache).
-//   - Your OWN listing row: price/promotion editor (slide-to-confirm saves
-//     price and/or promotion together) + "Edit listing".
-//   - Realtime listing:update patches, reconcile, visibility resync and a
-//     15s poll when the socket is down.
-//   - Login redirect sends the FULL current URL back via state.from.
-//
-// If HomeProductFeed's pricing/seller helpers ever change, this file needs the
-// matching update. Worth extracting them to a shared module the next time
-// either one changes, rather than editing two copies.
-//
-// IMPORTANT: this file assumes `fetchBrandItemSellers` returns the richer
-// commercial fields (price_slabs, quantity_discounts, stock_quantity,
-// stock_type, dispatch_time_days, production_lead_time_days, gst_percent,
-// pack_size, units_per_master_pack, is_own, is_custom_priced,
-// marketing_commission_percent, total_delivery_days when a destination was
-// passed, ...). Missing fields fall back to "no slabs / no extra terms".
+// If HomeProductFeed's pricing/seller helpers change, mirror them here.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion";
-import { ArrowLeft, MapPin, Truck, Boxes, Store, Lock, Zap, Ban, Pencil, X, ChevronRight, Loader2, Info, Package, Clock, BadgePercent, SlidersHorizontal, SearchX } from "lucide-react";
+import { ArrowLeft, MapPin, Truck, Boxes, Store, Lock, Zap, Ban, Pencil, X, ChevronRight, ChevronLeft, Loader2, Info, Package, Clock, BadgePercent, SlidersHorizontal, SearchX } from "lucide-react";
 import { fetchBrandItemSellers, fetchBrandItemInfo, updateSellerProductSubmission, fetchOrderConstraints } from "../utils/api";
 import { useBuyerAddress } from "../context/BuyerAddressContext.jsx";
 import { useSocket } from "../context/SocketContext.jsx";
@@ -89,7 +47,6 @@ import { checkLocationServiceable } from "../shared/orderConstraints.js";
 import { toBuyerSellerPayload } from "../utils/buyerSellerPayload";
 import { resizedImageUrl } from "../utils/imageUrl";
 
-// Same tokens as HomeProductFeed so both pages read as one product.
 const C = {
     ink: "#0B1116", muted: "#667077", primary: "#000000", secondary: "#000000",
     hair: "rgba(11,17,22,0.09)", hairSoft: "rgba(11,17,22,0.05)", imgBg: "#F4F5F6",
@@ -101,15 +58,12 @@ const C = {
 const EASE = [0.16, 1, 0.3, 1];
 const PAGE_SIZE = 24;
 const MAX_RELOAD_SIZE = 200;
-// While a search / filter is active the page quietly loads EVERY seller (in pages of
-// FILTER_PAGE_SIZE, up to MAX_FILTER_LOAD) so results cover all sellers, not just the first page.
 const FILTER_PAGE_SIZE = 60;
 const MAX_FILTER_LOAD = 600;
-// After a realtime in-place patch, wait this long then silently re-sync with
-// the server (picks up slabs/discounts the patch lacked).
 const RECONCILE_DELAY_MS = 800;
-// Sticky parts sit under the global Header (it publishes its live height here).
 const BELOW_HEADER = "var(--bbm-header-h, 0px)";
+// One grid shared by the table header and every seller row (desktop).
+const ROW_GRID = "lg:grid-cols-[minmax(0,1.5fr)_110px_120px_minmax(170px,1fr)_150px]";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure helpers (identical to HomeProductFeed)
@@ -149,7 +103,7 @@ function priceUnitLabel(masterPackSize) {
     return Number(masterPackSize) >= 1 ? "master pack" : "pack";
 }
 
-// Same wording as the feed row ("1 Pack = 50 Kg", "1 Master Pack = 12 Packs = 120 Pc").
+// "1 Pack = 50 Kg", "1 Master Pack = 12 Packs = 120 Pc"
 function packagingLabel(packSize, masterPackSize, unit) {
     const pack = Number(packSize) || 0;
     const master = Number(masterPackSize) || 0;
@@ -162,7 +116,7 @@ function isHiddenLabel(name) {
     return typeof name === "string" && name.trim().toLowerCase() === "pending";
 }
 
-// Letters + digits only, lowercase: "Rajkot, Gujarat" / "rajkot gujarat" / "RAJKOT-GUJARAT" all compare equal.
+// Letters + digits only, lowercase, so "Rajkot, Gujarat" / "rajkot gujarat" compare equal.
 const norm = (v) => String(v ?? "").toLowerCase().replace(/[^a-z0-9\u0080-\uFFFF]+/g, "");
 
 // Later objects win, but only with real values (null / "" never erase a known value).
@@ -178,7 +132,6 @@ function mergeDefined(...objs) {
 }
 
 // GET /catalog/brand-items/:idOrSlug returns { item } from catalog_brand_item_detail.
-// Field names are mapped in both snake_case and camelCase so either shape works.
 function normalizeBrandItem(raw) {
     if (!raw || typeof raw !== "object") return null;
     const pick = (...v) => v.find((x) => x !== undefined && x !== null && x !== "");
@@ -213,7 +166,7 @@ function sellerMatchesQuery(s, tokens) {
 
 const toTitleCase = (str = "") => String(str).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-// All images for a product, main image first, de-duplicated (same as the feed).
+// All images for a product, main image first, de-duplicated.
 function getProductImages(item) {
     if (!item) return [];
     const raw = [
@@ -247,8 +200,7 @@ function moqInSaleUnits(seller) {
     return Math.max(1, Number(seller.moq) || 1);
 }
 
-// Single definition of "out of stock" — list order, row styling and badge
-// all use this so they can never disagree.
+// Single definition of "out of stock" for list order, row styling and badge.
 function isSellerOutOfStock(s) {
     return s.stock_type === "ready_stock" && Number(s.stock_quantity) < moqInSaleUnits(s);
 }
@@ -279,8 +231,7 @@ function computeEffectivePricing(seller, saleQty, includeGst) {
     };
 }
 
-// "Best price" only: search every real breakpoint (MOQ + every slab/discount
-// minQty at or above it) for the lowest achievable price.
+// "Best price" only: search every real breakpoint for the lowest achievable price.
 function candidateSaleQuantities(seller) {
     const moq = moqInSaleUnits(seller);
     const quantities = new Set([moq]);
@@ -331,10 +282,8 @@ function saleUnitFromLevel(level, value, packSize, masterPackSize, hasOuter) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DELIVERABILITY (identical to HomeProductFeed): which sellers can actually
-// deliver to the buyer's selected address. While a seller's data is still
-// loading we treat it as deliverable (no false blocks); checkout re-validates
-// on the server regardless.
+// DELIVERABILITY (identical to HomeProductFeed). While a seller's data is still
+// loading we treat it as deliverable; checkout re-validates on the server.
 // ─────────────────────────────────────────────────────────────────────────────
 const CONSTRAINTS_TTL_MS = 60000;
 const constraintsCache = new Map();    // submissionId -> { t, locations } | { t, failed: true }
@@ -426,7 +375,7 @@ function FilterChip({ active, onClick, children, disabled = false, title }) {
             disabled={disabled}
             title={title}
             onClick={onClick}
-            className="whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold tracking-wide transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45"
+            className="whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] font-bold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45"
             style={active ? { background: C.ink, borderColor: C.ink, color: "#fff" } : { background: "#fff", borderColor: C.hair, color: C.ink }}
         >
             {children}
@@ -442,7 +391,7 @@ function SellerSortToggle({ value, onChange, options }) {
                     key={opt.value}
                     type="button"
                     onClick={() => onChange(opt.value)}
-                    className="whitespace-nowrap rounded-full px-3 py-1.5 text-[11.5px] font-bold tracking-wide transition-colors duration-150"
+                    className="whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors duration-150"
                     style={value === opt.value ? { background: C.ink, color: "#fff" } : { color: C.muted }}
                 >
                     {opt.label}
@@ -452,36 +401,30 @@ function SellerSortToggle({ value, onChange, options }) {
     );
 }
 
-function Chip({ Icon, children, tone = "neutral" }) {
-    const style = tone === "teal"
-        ? { background: "#006F8314", color: C.teal }
-        : tone === "ink"
-            ? { background: "#00000010", color: C.ink }
-            : tone === "green"
-                ? { background: "#22A06B1A", color: C.greenInk }
-                : { background: C.hairSoft, color: C.muted };
+// Small inline fact: icon + text, no pill background.
+function Fact({ Icon, children, tone }) {
     return (
-        <span className="inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[10.5px] font-bold tracking-wide" style={style}>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-semibold" style={{ color: tone || C.muted }}>
+            {Icon && <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />}
+            {children}
+        </span>
+    );
+}
+
+// Status tags that carry information (best price / fastest).
+function Tag({ Icon, children, tone = "green" }) {
+    const s = tone === "green" ? { background: "#22A06B1A", color: C.greenInk } : { background: C.ink, color: "#fff" };
+    return (
+        <span className="inline-flex items-center gap-1 rounded px-1.5 py-[2px] text-[11px] font-bold" style={s}>
             {Icon && <Icon className="h-3 w-3" strokeWidth={2.4} />}
             {children}
         </span>
     );
 }
 
-function FreightPill({ included }) {
-    return <Chip Icon={Truck} tone={included ? "teal" : "neutral"}>{included ? "Freight included" : "Freight extra"}</Chip>;
-}
-function FastestBadge() {
-    return <Chip Icon={Zap} tone="ink">Fastest</Chip>;
-}
-function BestPriceBadge() {
-    return <Chip Icon={BadgePercent} tone="green">Best price</Chip>;
-}
-
-// Same labelling rules as the product header's PriceBreakdown: with a unit,
-// every price is labelled by how many base units it covers ("/Pc", "/10 Pc",
-// "/50 Pc"); without one it falls back to Pack / M Pack. A pack of exactly 1
-// unit would repeat the unit row, so that row is skipped.
+// With a unit, every price is labelled by how many base units it covers
+// ("/Pc", "/10 Pc", "/50 Pc"); without one it falls back to Pack / M Pack.
+// A pack of exactly 1 unit would repeat the unit row, so that row is skipped.
 function SellerPriceBlock({ pricing, unit }) {
     if (!pricing) return null;
     const { discountPercent, hasMasterPack, unit: u, pack, masterPack, packQty, masterQty } = pricing;
@@ -503,17 +446,17 @@ function SellerPriceBlock({ pricing, unit }) {
             {rows.map((r) => (
                 <div key={r.label} className="contents">
                     {hasDiscount && (
-                        <span className="whitespace-nowrap text-right text-[9.5px] font-semibold tabular-nums line-through" style={{ color: C.muted }}>
+                        <span className="whitespace-nowrap text-right text-[10px] font-semibold tabular-nums line-through" style={{ color: C.muted }}>
                             ₹{inr(r.original)}
                         </span>
                     )}
                     <span
-                        className={`whitespace-nowrap text-right tabular-nums ${r.isUnit ? "text-[16px] font-extrabold" : "text-[12px] font-bold"}`}
+                        className={`whitespace-nowrap text-right tabular-nums ${r.isUnit ? "text-[17px] font-extrabold" : "text-[12.5px] font-bold"}`}
                         style={{ color: hasDiscount ? C.secondary : C.ink, gridColumn: hasDiscount ? "auto" : "1 / span 2" }}
                     >
                         ₹{inr(r.final)}
                     </span>
-                    <span className="whitespace-nowrap text-left text-[9.5px] font-semibold tracking-wide" style={{ color: C.muted }}>
+                    <span className="whitespace-nowrap text-left text-[10px] font-semibold" style={{ color: C.muted }}>
                         /{r.label}
                     </span>
                 </div>
@@ -553,10 +496,8 @@ function LockedPriceBlock({ seed, unit, onClick }) {
                     ))}
                 </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-[4px] text-[9.5px] font-extrabold leading-none tracking-wide whitespace-nowrap transition-all duration-150 group-hover:-translate-y-[1px]" style={{ color: "#000000", background: "#0000000D", border: "1px solid #00000028" }}>
-                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full">
-                    <Lock className="h-2.5 w-2.5" strokeWidth={2.6} />
-                </span>
+            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-[4px] text-[10px] font-extrabold leading-none whitespace-nowrap transition-all duration-150 group-hover:-translate-y-[1px]" style={{ color: "#000000", background: "#0000000D", border: "1px solid #00000028" }}>
+                <Lock className="h-2.5 w-2.5" strokeWidth={2.6} />
                 Login to view
             </span>
         </div>
@@ -596,9 +537,8 @@ function LoginPromptModal({ open, message, onConfirm, onCancel }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Slide to confirm (identical to HomeProductFeed: orange, like every purchase
-// action on Home). Used for "Swipe to buy" on mobile and for confirming
-// own-listing price/promotion changes.
+// Slide to confirm (identical to HomeProductFeed). Used for "Swipe to buy" on
+// mobile and for confirming own-listing price/promotion changes.
 // ─────────────────────────────────────────────────────────────────────────────
 const SLIDE_KNOB = 40;
 const SLIDE_KNOB_COMPACT = 32;
@@ -614,9 +554,8 @@ function SlideToConfirm({
     const [maxX, setMaxX] = useState(0);
     const [confirmed, setConfirmed] = useState(false);
 
-    // ResizeObserver instead of a one-time measure: inside a `md:hidden`
-    // block the track measures 0 while hidden and gets its real width the
-    // moment the breakpoint flips.
+    // ResizeObserver: inside a `md:hidden` block the track measures 0 while
+    // hidden and gets its real width the moment the breakpoint flips.
     useEffect(() => {
         const el = trackRef.current;
         if (!el) return;
@@ -693,8 +632,6 @@ function SlideToConfirm({
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Own-listing price + promotion editor (identical to HomeProductFeed).
-// Edits price AND can stage a promotion-services change via the picker
-// (PromotionPlanModal). The single slide-to-confirm saves whatever is pending.
 // ─────────────────────────────────────────────────────────────────────────────
 function OwnListingPriceModal({ seller, includeGst, submitting, token, onApply, onClose }) {
     const packSize = Number(seller.pack_size) > 0 ? Number(seller.pack_size) : 1;
@@ -844,8 +781,7 @@ function OwnListingPriceModal({ seller, includeGst, submitting, token, onApply, 
     );
 }
 
-// Compact trigger shown in the seller row for YOUR OWN listing — price
-// breakdown + current promo %. Clicking opens OwnListingPriceModal.
+// Compact trigger shown in the seller row for YOUR OWN listing.
 function OwnListingPriceCell({ seller, includeGst, submitting, token, onApply }) {
     const [open, setOpen] = useState(false);
     const [pressed, setPressed] = useState(false);
@@ -892,12 +828,8 @@ function OwnListingPriceCell({ seller, includeGst, submitting, token, onApply })
                 <div className="grid items-baseline gap-x-1 gap-y-0.5" style={{ gridTemplateColumns: "auto auto" }}>
                     {priceRows.map((r) => (
                         <div key={r.label} className="contents">
-                            <span className="whitespace-nowrap text-right text-[13px] font-extrabold tabular-nums" style={{ color: C.ink }}>
-                                {r.value}
-                            </span>
-                            <span className="whitespace-nowrap text-left text-[9px] font-semibold tracking-wide" style={{ color: C.muted }}>
-                                /{r.label}
-                            </span>
+                            <span className="whitespace-nowrap text-right text-[13px] font-extrabold tabular-nums" style={{ color: C.ink }}>{r.value}</span>
+                            <span className="whitespace-nowrap text-left text-[9px] font-semibold tracking-wide" style={{ color: C.muted }}>/{r.label}</span>
                         </div>
                     ))}
                 </div>
@@ -912,7 +844,7 @@ function OwnListingPriceCell({ seller, includeGst, submitting, token, onApply })
                     style={{ background: pressed ? `${C.secondary}14` : C.hairSoft, color: C.secondary }}
                 >
                     <Pencil className="h-2.5 w-2.5" strokeWidth={2.5} />
-                    Edit
+                    Edit price
                 </span>
             </button>
 
@@ -933,46 +865,59 @@ function OwnListingPriceCell({ seller, includeGst, submitting, token, onApply })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PRODUCT PANEL — which product am I looking at? Image (tap to zoom), name with
-// the info icon, brand / model, category, packaging, and a button for full specs.
-//   mobile : image on the left, text on the right
-//   lg+    : sticky column, big square image on top, text below
+// PRODUCT CARD — gallery with thumbnails, name, facts, Specs + Sell actions.
+//   < sm : stacked. sm..lg : gallery left, details right. lg+ : sticky column.
 // ─────────────────────────────────────────────────────────────────────────────
-function ProductImageTile({ src, count, onOpen }) {
-    const [failed, setFailed] = useState(false);
-    useEffect(() => { setFailed(false); }, [src]);
+function ProductGallery({ images, onOpen }) {
+    const [i, setI] = useState(0);
+    const [failed, setFailed] = useState({});
+    useEffect(() => { setI(0); setFailed({}); }, [images[0]]);
+    const src = images[i];
+    const go = (d) => setI((p) => (p + d + images.length) % images.length);
 
-    const box = "relative flex h-[6.75rem] w-[6.75rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl border sm:h-32 sm:w-32 lg:aspect-square lg:h-auto lg:w-full";
-
-    if (!src || failed) {
-        return (
-            <div className={box} style={{ borderColor: C.hair, background: C.imgBg }}>
-                <Package className="h-8 w-8" style={{ color: C.muted }} strokeWidth={1.6} />
-            </div>
-        );
-    }
     return (
-        <button
-            type="button"
-            onClick={onOpen}
-            aria-label="View product image full screen"
-            className={`${box} cursor-zoom-in bg-white p-1.5 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006F83] lg:p-3`}
-            style={{ borderColor: C.hair }}
-        >
-            <img
-                src={resizedImageUrl(src, { width: 640 })}
-                alt=""
-                referrerPolicy="no-referrer"
-                decoding="async"
-                onError={() => setFailed(true)}
-                className="h-full w-full object-contain"
-            />
-            {count > 1 && (
-                <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/65 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    1/{count}
-                </span>
+        <div>
+            <div className="group relative aspect-square w-full overflow-hidden rounded-xl" style={{ background: C.imgBg }}>
+                {src && !failed[i] ? (
+                    <button type="button" onClick={onOpen} aria-label="View product image full screen" className="flex h-full w-full cursor-zoom-in items-center justify-center p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006F83]">
+                        <img
+                            key={src}
+                            src={resizedImageUrl(src, { width: 800 })}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            decoding="async"
+                            onError={() => setFailed((f) => ({ ...f, [i]: true }))}
+                            className="h-full w-full object-contain mix-blend-multiply"
+                        />
+                    </button>
+                ) : (
+                    <div className="flex h-full w-full items-center justify-center"><Package className="h-10 w-10" style={{ color: C.muted }} strokeWidth={1.4} /></div>
+                )}
+                {images.length > 1 && (
+                    <>
+                        <button type="button" aria-label="Previous image" onClick={() => go(-1)} className="absolute left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 shadow transition-opacity hover:bg-white sm:flex lg:opacity-0 lg:group-hover:opacity-100"><ChevronLeft className="h-4 w-4" /></button>
+                        <button type="button" aria-label="Next image" onClick={() => go(1)} className="absolute right-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 shadow transition-opacity hover:bg-white sm:flex lg:opacity-0 lg:group-hover:opacity-100"><ChevronRight className="h-4 w-4" /></button>
+                    </>
+                )}
+            </div>
+            {images.length > 1 && (
+                <div className="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {images.slice(0, 6).map((u, k) => (
+                        <button
+                            key={u}
+                            type="button"
+                            onClick={() => setI(k)}
+                            aria-label={`Image ${k + 1}`}
+                            aria-current={k === i}
+                            className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 p-0.5 transition-colors"
+                            style={{ borderColor: k === i ? C.ink : "transparent", background: C.imgBg }}
+                        >
+                            <img src={resizedImageUrl(u, { width: 128 })} alt="" loading="lazy" className="h-full w-full object-contain mix-blend-multiply" />
+                        </button>
+                    ))}
+                </div>
             )}
-        </button>
+        </div>
     );
 }
 
@@ -981,257 +926,290 @@ function BrandMark({ name, image }) {
     useEffect(() => { setFailed(false); }, [image]);
     if (!name) return null;
     if (image && !failed) {
-        return (
-            <img
-                src={resizedImageUrl(image, { width: 128 })}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                onError={() => setFailed(true)}
-                className="h-6 w-8 shrink-0 rounded-md object-cover"
-            />
-        );
+        return <img src={resizedImageUrl(image, { width: 128 })} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-5 w-7 shrink-0 rounded object-cover" />;
     }
+    return <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-black/[0.06] text-[9px] font-extrabold" style={{ color: C.ink }}>{name.trim().slice(0, 2).toUpperCase()}</span>;
+}
+
+// Phones: a slim bar (~92px) so sellers are visible immediately. Gallery and the
+// full fact table stay on lg+, where there is room. Specs open in the modal.
+function MobileProductBar({ product, packaging, resolving, sellerCount, onInfo, onImageOpen, canSell, onSell }) {
+    const images = getProductImages(product);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => { setFailed(false); }, [images[0]]);
+    const name = product.name ? toTitleCase(product.name) : null;
+    const line = [product.brand_name, product.model_no].filter(Boolean).join(" · ");
+
     return (
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-[8.5px] font-extrabold leading-none" style={{ color: C.ink }}>
-            {name.trim().slice(0, 2).toUpperCase()}
+        <div className="rounded-2xl border bg-white p-2.5 lg:hidden" style={{ borderColor: C.hair }}>
+            <div className="flex items-start gap-3">
+                <button
+                    type="button"
+                    onClick={() => images.length && onImageOpen(images)}
+                    aria-label="View product image"
+                    className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl p-1"
+                    style={{ background: C.imgBg }}
+                >
+                    {images[0] && !failed ? (
+                        <img src={resizedImageUrl(images[0], { width: 256 })} alt="" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-full w-full object-contain mix-blend-multiply" />
+                    ) : (
+                        <Package className="h-6 w-6" style={{ color: C.muted }} strokeWidth={1.5} />
+                    )}
+                </button>
+
+                <div className="min-w-0 flex-1">
+                    {name ? (
+                        <h1 className="text-[15px] font-extrabold leading-snug" style={{ color: C.ink, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{name}</h1>
+                    ) : resolving ? (
+                        <div className="space-y-1.5 py-1" aria-hidden>
+                            <div className="h-3.5 w-4/5 animate-pulse rounded" style={{ background: C.hairSoft }} />
+                            <div className="h-3.5 w-2/5 animate-pulse rounded" style={{ background: C.hairSoft }} />
+                        </div>
+                    ) : (
+                        <h1 className="text-[15px] font-extrabold" style={{ color: C.ink }}>Product</h1>
+                    )}
+                    {line && <p className="mt-0.5 truncate text-[12px] font-semibold" style={{ color: C.teal }}>{line}</p>}
+                    {packaging && <p className="mt-0.5 truncate text-[11.5px]" style={{ color: C.muted }}>{packaging}</p>}
+                </div>
+            </div>
+
+            <div className="mt-2 flex items-center gap-2">
+                <button type="button" onClick={onInfo} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border text-[12px] font-bold active:scale-[0.98]" style={{ borderColor: C.hair, color: C.ink }}>
+                    <Info className="h-3.5 w-3.5" /> Specs
+                </button>
+                {canSell && (
+                    <button type="button" onClick={onSell} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[12px] font-bold text-white active:scale-[0.98]" style={{ background: C.sell }}>
+                        <Store className="h-3.5 w-3.5" /> Sell this
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function ProductPanel({ product, packaging, resolving, sellerCount, onInfo, onImageOpen, canSell, onSell }) {
+    const images = getProductImages(product);
+    const name = product.name ? toTitleCase(product.name) : null;
+    const category = isHiddenLabel(product.category_name) ? null : product.category_name;
+    const subcategory = isHiddenLabel(product.subcategory_name) ? null : product.subcategory_name;
+    const crumbs = [category, subcategory].filter(Boolean);
+    const specs = [
+        product.brand_name ? { k: "Brand", v: product.brand_name } : null,
+        product.model_no ? { k: "Model", v: product.model_no } : null,
+        packaging ? { k: "Packing", v: packaging } : null,
+        sellerCount != null ? { k: "Sellers", v: String(sellerCount) } : null,
+    ].filter(Boolean);
+
+    return (
+        <>
+            <MobileProductBar product={product} packaging={packaging} resolving={resolving} sellerCount={sellerCount} onInfo={onInfo} onImageOpen={onImageOpen} canSell={canSell} onSell={onSell} />
+
+            <aside aria-label="Selected product" className="hidden lg:sticky lg:block" style={{ top: `calc(${BELOW_HEADER} + 12px)` }}>
+                <div className="rounded-2xl border bg-white p-4" style={{ borderColor: C.hair }}>
+                    <ProductGallery images={images} onOpen={() => images.length && onImageOpen(images)} />
+
+                    <div className="mt-4 min-w-0">
+                        {crumbs.length > 0 && <p className="mb-1.5 truncate text-[12px] font-medium" style={{ color: C.muted }}>{crumbs.join(" / ")}</p>}
+
+                        {name ? (
+                            <h1 className="text-[21px] font-extrabold leading-snug" style={{ color: C.ink, overflowWrap: "anywhere" }}>{name}</h1>
+                        ) : resolving ? (
+                            <div className="space-y-2 py-1" aria-hidden>
+                                <div className="h-5 w-4/5 animate-pulse rounded" style={{ background: C.hairSoft }} />
+                                <div className="h-5 w-3/5 animate-pulse rounded" style={{ background: C.hairSoft }} />
+                            </div>
+                        ) : (
+                            <h1 className="text-[19px] font-extrabold" style={{ color: C.ink }}>Product</h1>
+                        )}
+
+                        {specs.length > 0 && (
+                            <dl className="mt-3 border-y text-[13px]" style={{ borderColor: C.hairSoft }}>
+                                {specs.map((r) => (
+                                    <div key={r.k} className="flex items-center justify-between gap-3 border-b py-2 last:border-b-0" style={{ borderColor: C.hairSoft }}>
+                                        <dt className="shrink-0" style={{ color: C.muted }}>{r.k}</dt>
+                                        <dd className="flex min-w-0 items-center gap-1.5 text-right font-bold" style={{ color: C.ink }}>
+                                            {r.k === "Brand" && <BrandMark name={product.brand_name} image={product.brand_image} />}
+                                            <span className={r.k === "Packing" ? "" : "truncate"}>{r.v}</span>
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        )}
+
+                        <div className="mt-3 flex flex-col gap-2">
+                            <button type="button" onClick={onInfo} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[13px] font-bold transition-colors hover:bg-black/[0.03] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006F83]" style={{ borderColor: C.hair, color: C.ink }}>
+                                <Info className="h-4 w-4" /> Specs and details
+                            </button>
+                            {canSell && (
+                                <button
+                                    type="button"
+                                    onClick={onSell}
+                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold text-white transition-colors active:scale-[0.99]"
+                                    style={{ background: C.sell }}
+                                    onMouseEnter={(e) => { e.currentTarget.style.background = C.sellDeep; }}
+                                    onMouseLeave={(e) => { e.currentTarget.style.background = C.sell; }}
+                                >
+                                    <Store className="h-4 w-4" /> Sell this product
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </>
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Seller table: header row (desktop) + one row per seller
+// ─────────────────────────────────────────────────────────────────────────────
+// Seller logo with initial fallback. The field name is not known for sure, so the
+// common ones are tried in order; a broken URL falls back to the initial.
+const sellerLogoOf = (s) =>
+    s.shop_logo || s.shop_logo_url || s.seller_logo || s.logo_url || s.logo || s.shop_image || s.avatar_url || s.profile_image || null;
+
+function SellerAvatar({ seller }) {
+    const src = sellerLogoOf(seller);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => { setFailed(false); }, [src]);
+    const initial = (seller.display_name || "?").trim().charAt(0).toUpperCase();
+    return (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white text-[16px] font-extrabold" style={{ borderColor: C.hair, color: C.ink, background: src && !failed ? "#fff" : C.imgBg }}>
+            {src && !failed ? (
+                <img src={resizedImageUrl(src, { width: 128 })} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-full w-full object-contain p-0.5" />
+            ) : initial}
         </span>
     );
 }
 
-function ProductPanel({ product, packaging, resolving, onInfo, onImageOpen }) {
-    const images = getProductImages(product);
-    const name = product.name ? toTitleCase(product.name) : null;
-    const subLabel = [product.brand_name, product.model_no].filter(Boolean).join(" · ");
-    const category = isHiddenLabel(product.category_name) ? null : product.category_name;
-    const subcategory = isHiddenLabel(product.subcategory_name) ? null : product.subcategory_name;
-    const categoryLine = [category, subcategory].filter(Boolean).join(" › ");
-
+function SellerTableHeader() {
+    const h = "text-[12px] font-semibold";
     return (
-        <aside
-            aria-label="Selected product"
-            className="rounded-3xl border bg-white p-3 sm:p-4 lg:sticky"
-            style={{ borderColor: C.hair, top: `calc(${BELOW_HEADER} + 16px)`, boxShadow: "0 18px 36px -28px rgba(11,17,22,0.35)" }}
-        >
-            <div className="flex gap-3.5 lg:flex-col lg:gap-4">
-                <ProductImageTile src={images[0]} count={images.length} onOpen={() => onImageOpen(images)} />
-
-                <div className="min-w-0 flex-1">
-                    {name ? (
-                        <h1 className="text-[16px] font-extrabold leading-snug tracking-wide lg:text-[18px]" style={{ color: C.ink, overflowWrap: "anywhere" }}>
-                            {name}
-                            <button
-                                type="button"
-                                onClick={onInfo}
-                                aria-label="Product details"
-                                className="ml-1.5 inline-flex h-5 w-5 -translate-y-px items-center justify-center rounded-full align-middle transition-colors hover:bg-black/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006F83]"
-                            >
-                                <Info className="h-4 w-4" style={{ color: C.muted }} />
-                            </button>
-                        </h1>
-                    ) : resolving ? (
-                        <div className="space-y-2 py-1" aria-hidden>
-                            <div className="h-4 w-4/5 animate-pulse rounded-full" style={{ background: C.hairSoft }} />
-                            <div className="h-4 w-3/5 animate-pulse rounded-full" style={{ background: C.hairSoft }} />
-                        </div>
-                    ) : (
-                        <h1 className="flex items-center gap-1.5 text-[16px] font-extrabold tracking-wide" style={{ color: C.ink }}>
-                            Product
-                            <button type="button" onClick={onInfo} aria-label="Product details" className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-black/[0.06]">
-                                <Info className="h-4 w-4" style={{ color: C.muted }} />
-                            </button>
-                        </h1>
-                    )}
-
-                    {subLabel && (
-                        <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider" style={{ color: C.teal }}>
-                            <BrandMark name={product.brand_name} image={product.brand_image} />
-                            <span className="truncate">{subLabel}</span>
-                        </p>
-                    )}
-
-                    {categoryLine && (
-                        <p className="mt-1.5 text-[11.5px] font-medium leading-snug tracking-wide" style={{ color: C.muted }}>
-                            {categoryLine}
-                        </p>
-                    )}
-
-                    {packaging && (
-                        <p className="mt-2 inline-block rounded-lg px-2 py-1 text-[11.5px] font-semibold leading-tight tracking-wide" style={{ background: C.hairSoft, color: C.ink }}>
-                            {packaging}
-                        </p>
-                    )}
-                </div>
-            </div>
-        </aside>
+        <div className={`hidden items-center gap-4 border-b px-4 py-2.5 lg:grid ${ROW_GRID}`} style={{ borderColor: C.hair, background: "#FAFAFB", color: C.muted }}>
+            <span className={h}>Seller</span>
+            <span className={h}>Min order</span>
+            <span className={h}>Delivery</span>
+            <span className={`${h} text-right`}>Price</span>
+            <span className={h}>&nbsp;</span>
+        </div>
     );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Row — one card per seller
-// ─────────────────────────────────────────────────────────────────────────────
-
 function SellerRow({
-    s, idx, sortMode, includeGst, isFastest, isBest, isOwn, isLoggedIn, notDeliverable, buyerAddress,
+    s, sortMode, includeGst, isFastest, isBest, isOwn, isLoggedIn, notDeliverable, buyerAddress,
     showOutOfStockLabel, token, savingOwn, slideTick,
     onBuy, onRequireLogin, onOwnApply, onEditOwn,
 }) {
     const pricing = sellerPricingForMode(s, sortMode, includeGst);
     const outOfStock = isSellerOutOfStock(s);
-    const blocked = outOfStock || !!notDeliverable;
-    const totalDeliveryDays = s.total_delivery_days;
-    const highlighted = (isBest || isFastest) && !blocked;
-    const interactive = !blocked && !isOwn;
+    const days = s.total_delivery_days;
+    const interactive = !outOfStock && !notDeliverable && !isOwn;
+    const moqUnit = `${priceUnitLabel(s.units_per_master_pack)}${Number(s.moq) === 1 ? "" : "s"}`;
+    const place = [s.city, s.state].filter(Boolean).join(", ");
 
     return (
         <Fragment>
             {showOutOfStockLabel && (
-                <p className="px-1 pb-0.5 pt-3 text-[11px] font-extrabold uppercase tracking-wider" style={{ color: C.muted }}>
-                    Out of stock
-                </p>
+                <p className="border-b px-4 py-2 text-[12px] font-bold" style={{ color: C.muted, borderColor: C.hair, background: "#FAFAFB" }}>Out of stock</p>
             )}
-            <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: Math.min(idx * 0.02, 0.2), ease: EASE }}
-                layout="position"
-                role="button"
+            <div
+                role={interactive ? "button" : undefined}
                 tabIndex={interactive ? 0 : -1}
                 onClick={() => interactive && onBuy()}
-                onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && interactive) { e.preventDefault(); onBuy(); } }}
-                aria-disabled={!interactive}
-                className={`relative flex w-full items-start gap-3 rounded-2xl border bg-white p-3.5 text-left transition-[border-color,box-shadow] duration-150 max-md:cursor-default sm:p-4 ${notDeliverable ? "cursor-not-allowed" : isOwn ? "cursor-default" : "cursor-pointer hover:shadow-[0_12px_26px_-18px_rgba(216,66,15,0.55)]"} ${interactive ? "hover:border-[#D8420F]/40" : ""}`}
-                style={{
-                    borderColor: highlighted ? C.buyHair : C.hair,
-                    ...(outOfStock
-                        ? { opacity: 0.5, cursor: "not-allowed", pointerEvents: "none" }
-                        : notDeliverable ? { opacity: 0.7 } : null),
-                }}
+                onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && interactive && e.target === e.currentTarget) { e.preventDefault(); onBuy(); } }}
+                className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 border-b px-3.5 py-3.5 transition-colors last:border-b-0 sm:px-4 lg:items-center ${ROW_GRID} ${interactive ? "cursor-pointer hover:bg-[#FFF8F5] max-md:cursor-default" : ""} ${isBest || isFastest ? "bg-[#FFFBF9]" : ""}`}
+                style={{ borderColor: C.hairSoft, ...(outOfStock ? { opacity: 0.55, pointerEvents: "none" } : notDeliverable ? { opacity: 0.75 } : null) }}
             >
-                {/* Mobile only: swallow row taps so the slider is the only way to buy */}
-                <div className="absolute inset-0 rounded-2xl md:hidden" onClick={(e) => e.stopPropagation()} />
-
-                {/* LEFT COL — seller info */}
-                <div className="min-w-0 flex-1">
-                    <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-extrabold leading-tight tracking-wide" style={{ color: C.ink }}>
-                        <span className="truncate">{s.display_name}</span>
-                        {isOwn && (
-                            <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white" style={{ background: C.ink }}>You</span>
+                {/* Seller */}
+                <div className="flex min-w-0 items-start gap-3">
+                    <SellerAvatar seller={s} />
+                    <div className="min-w-0">
+                        <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-tight" style={{ color: C.ink }}>
+                            <span className="truncate">{s.display_name}</span>
+                            {isOwn && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold text-white" style={{ background: C.ink }}>You</span>}
+                        </p>
+                        {place && <p className="mt-1 flex items-center gap-1 truncate text-[12.5px]" style={{ color: C.muted }}><MapPin className="h-3.5 w-3.5 shrink-0" />{place}</p>}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {isBest && <Tag Icon={BadgePercent}>Best price</Tag>}
+                            {isFastest && <Tag Icon={Zap} tone="ink">Fastest</Tag>}
+                            <Fact Icon={Truck} tone={s.freight_included ? C.teal : undefined}>{s.freight_included ? "Freight included" : "Freight extra"}</Fact>
+                            {/* mobile/tablet only: MOQ + delivery live here (separate columns on lg+) */}
+                            <span className="contents lg:hidden">
+                                <Fact Icon={Boxes}>{s.moq ? `MOQ ${s.moq} ${moqUnit}` : "MOQ -"}</Fact>
+                                {!notDeliverable && days != null && <Fact Icon={Clock}>~{days}d</Fact>}
+                            </span>
+                        </div>
+                        {!notDeliverable && !s.is_custom_priced && pricing?.discountPercent > 0 && (
+                            <p className="mt-1.5 text-[12px] font-bold" style={{ color: C.greenInk }}>
+                                {pricing.saleQty}+ {pricing.saleUnit}{pricing.saleQty === 1 ? "" : "s"}: {pricing.discountPercent}% off
+                            </p>
                         )}
-                    </p>
-                    {(s.city || s.state) && (
-                        <p className="mt-1 flex items-center gap-1 truncate text-[11.5px] font-medium tracking-wide" style={{ color: C.muted }}>
-                            <MapPin className="h-3 w-3 shrink-0" /> {[s.city, s.state].filter(Boolean).join(", ")}
-                        </p>
-                    )}
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                        <Chip Icon={Boxes} tone="ink">
-                            {s.moq ? `MOQ ${s.moq} ${priceUnitLabel(s.units_per_master_pack)}` : priceUnitLabel(s.units_per_master_pack)}
-                        </Chip>
-                        {!notDeliverable && totalDeliveryDays != null && <Chip Icon={Clock}>~{totalDeliveryDays}d delivery</Chip>}
-                        <FreightPill included={s.freight_included} />
-                        {isBest && <BestPriceBadge />}
-                        {isFastest && <FastestBadge />}
                     </div>
+                </div>
 
-                    {!notDeliverable && !s.is_custom_priced && pricing?.discountPercent > 0 && (
-                        <p className="mt-2 text-[11.5px] font-bold tracking-wide" style={{ color: C.greenInk }}>
-                            {pricing.saleQty}+ {pricing.saleUnit}{pricing.saleQty === 1 ? "" : "s"}: {pricing.discountPercent}% off
-                        </p>
-                    )}
-                    {!notDeliverable && s.delivery_timeline && (
-                        <p className="mt-1.5 truncate text-[11px] font-medium" style={{ color: C.muted }}>Delivery: {s.delivery_timeline}</p>
-                    )}
-                    {isOwn && (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onEditOwn(s.submission_id); }}
-                            className="relative z-10 mt-3 rounded-lg px-3 py-1.5 text-[12.5px] font-bold tracking-wide text-white"
-                            style={{ background: C.primary }}
-                        >
-                            Edit listing
-                        </button>
+                {/* Min order (lg+) */}
+                <div className="hidden lg:block">
+                    <p className="text-[14px] font-bold tabular-nums" style={{ color: C.ink }}>{s.moq || "-"}</p>
+                    <p className="text-[12px]" style={{ color: C.muted }}>{moqUnit}</p>
+                </div>
+
+                {/* Delivery (lg+) */}
+                <div className="hidden lg:block">
+                    {!notDeliverable && days != null ? (
+                        <>
+                            <p className="text-[14px] font-bold tabular-nums" style={{ color: C.ink }}>~{days} days</p>
+                            {s.delivery_timeline && <p className="truncate text-[12px]" style={{ color: C.muted }} title={s.delivery_timeline}>{s.delivery_timeline}</p>}
+                        </>
+                    ) : (
+                        <p className="text-[12.5px]" style={{ color: C.muted }}>{notDeliverable ? "-" : "Set Deliver to"}</p>
                     )}
                 </div>
 
-                {/* RIGHT COL — price + buy action (or the reason there is none) */}
-                <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5 text-right">
+                {/* Price */}
+                <div className="flex justify-end text-right">
                     {outOfStock ? (
-                        <span className="rounded-full px-2 py-1 text-[10px] font-extrabold tracking-wide" style={{ background: "#f1f1f1", color: C.muted }}>OUT OF STOCK</span>
+                        <span className="rounded px-2 py-1 text-[11px] font-bold" style={{ background: "#f1f1f1", color: C.muted }}>Out of stock</span>
                     ) : notDeliverable ? (
-                        <div className="relative z-10 flex max-w-[9.5rem] flex-col items-end gap-1">
-                            <span className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-extrabold tracking-wide" style={{ background: "#FDECEC", color: "#B3261E" }}>
-                                <Ban className="h-2.5 w-2.5" strokeWidth={2.8} /> NOT DELIVERABLE
-                            </span>
-                            <span className="text-[10.5px] font-semibold leading-snug tracking-wide" style={{ color: C.muted }}>
-                                Doesn't ship to {buyerAddress?.city}{buyerAddress?.state ? `, ${buyerAddress.state}` : ""}
-                            </span>
+                        <div className="flex max-w-[11rem] flex-col items-end gap-1">
+                            <span className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-bold" style={{ background: "#FDECEC", color: "#B3261E" }}><Ban className="h-3 w-3" strokeWidth={2.6} /> Not deliverable</span>
+                            <span className="text-[11.5px] leading-snug" style={{ color: C.muted }}>Doesn't ship to {buyerAddress?.city}{buyerAddress?.state ? `, ${buyerAddress.state}` : ""}</span>
                         </div>
                     ) : !isLoggedIn ? (
-                        <div className="relative z-10">
-                            <LockedPriceBlock seed={s.submission_id} unit={s.unit} onClick={onRequireLogin} />
-                        </div>
+                        <div className="relative z-10"><LockedPriceBlock seed={s.submission_id} unit={s.unit} onClick={onRequireLogin} /></div>
                     ) : isOwn ? (
-                        <OwnListingPriceCell
-                            seller={s}
-                            includeGst={includeGst}
-                            token={token}
-                            submitting={savingOwn}
-                            onApply={onOwnApply}
-                        />
+                        <OwnListingPriceCell seller={s} includeGst={includeGst} token={token} submitting={savingOwn} onApply={onOwnApply} />
                     ) : (
-                        <>
-                            {/* Mobile: price + swipe to buy, full width of the right column */}
-                            <div className="relative z-10 flex w-[9.5rem] flex-col items-end gap-2 md:hidden">
-                                <SellerPriceBlock pricing={pricing} unit={s.unit} />
-                                <div data-swipe-buy="" className="w-full" onClick={(e) => e.stopPropagation()}>
-                                    <SlideToConfirm
-                                        compact
-                                        label="Swipe to buy"
-                                        busyLabel="Opening…"
-                                        doneLabel="Opening…"
-                                        resetKey={`${s.submission_id}:${slideTick}`}
-                                        onConfirm={onBuy}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* md and up: price + Buy now button */}
-                            <div className="hidden flex-col items-end gap-2 md:flex">
-                                <SellerPriceBlock pricing={pricing} unit={s.unit} />
-                                <span
-                                    className="rounded-lg px-4 py-2 text-[12.5px] font-extrabold tracking-wide text-white shadow-[0_6px_14px_-8px_rgba(244,81,30,0.8)] transition-colors"
-                                    style={{ background: C.buy }}
-                                >
-                                    Buy now
-                                </span>
-                            </div>
-                        </>
+                        <SellerPriceBlock pricing={pricing} unit={s.unit} />
                     )}
                 </div>
-            </motion.div>
+
+                {/* Action: full-width slider on mobile, button column on md+ */}
+                <div className="col-span-2 lg:col-span-1">
+                    {isOwn ? (
+                        <button type="button" onClick={(e) => { e.stopPropagation(); onEditOwn(s.submission_id); }} className="relative z-10 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold text-white" style={{ background: C.ink }}>
+                            <Pencil className="h-3.5 w-3.5" /> Edit listing
+                        </button>
+                    ) : interactive && isLoggedIn ? (
+                        <>
+                            <div data-swipe-buy="" className="relative z-10 md:hidden" onClick={(e) => e.stopPropagation()}>
+                                <SlideToConfirm label="Swipe to buy" busyLabel="Opening…" doneLabel="Opening…" resetKey={`${s.submission_id}:${slideTick}`} onConfirm={onBuy} />
+                            </div>
+                            <span className="hidden h-10 w-full items-center justify-center rounded-lg text-[13px] font-bold text-white md:flex" style={{ background: C.buy }}>Buy now</span>
+                        </>
+                    ) : null}
+                </div>
+            </div>
         </Fragment>
     );
 }
 
 function RowSkeleton() {
-    const bar = (cls) => <div className={`animate-pulse rounded-full ${cls}`} style={{ background: C.hairSoft }} />;
+    const bar = (cls) => <div className={`animate-pulse rounded ${cls}`} style={{ background: C.hairSoft }} />;
     return (
-        <div className="flex items-start gap-3 rounded-2xl border bg-white p-4" style={{ borderColor: C.hair }}>
-            <div className="flex-1 space-y-2.5">
-                {bar("h-3.5 w-2/5")}
-                {bar("h-2.5 w-1/3")}
-                <div className="flex gap-1.5 pt-1">
-                    {bar("h-5 w-20")}
-                    {bar("h-5 w-24")}
-                </div>
-            </div>
-            <div className="flex w-[9.5rem] shrink-0 flex-col items-end gap-2">
-                {bar("h-4 w-16")}
-                {bar("h-3 w-12")}
-                <div className="h-8 w-full animate-pulse rounded-full" style={{ background: C.hairSoft }} />
-            </div>
+        <div className="flex items-center gap-3 border-b px-4 py-4" style={{ borderColor: C.hairSoft }}>
+            <div className="h-10 w-10 shrink-0 animate-pulse rounded-lg" style={{ background: C.hairSoft }} />
+            <div className="flex-1 space-y-2">{bar("h-3.5 w-2/5")}{bar("h-3 w-1/4")}</div>
+            <div className="hidden w-40 space-y-2 sm:block">{bar("ml-auto h-4 w-20")}{bar("ml-auto h-3 w-14")}</div>
         </div>
     );
 }
@@ -1254,14 +1232,12 @@ export default function BrandItemSellersPage() {
     const currentUserId = profile?.shop_slug ?? null;
     const isLoggedIn = effectiveLoggedIn;
 
-    // Delivery address comes from the shared context (same one shown at the
-    // top of Home), so changing it there updates delivery estimates here too.
     const { selectedAddress: buyerAddress } = useBuyerAddress();
 
     const [sortMode, setSortMode] = useState("best_price");
     // GST switch is the global one (Header), shared with Home.
-    const { includeGst, setIncludeGst } = useHomeFilters();
-    // Seller search box lives in the Header on this route (SellerSearchContext).
+    const { includeGst } = useHomeFilters();
+    // Seller search box lives in the Header on this route.
     const { query: sellerQuery, setQuery: setSellerQuery } = useSellerSearch();
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1272,8 +1248,6 @@ export default function BrandItemSellersPage() {
     const [loadingMore, setLoadingMore] = useState(false);
     const [hasMore, setHasMore] = useState(true);
     const [error, setError] = useState(null);
-    // Product details: from the sellers response if it carries them, and from
-    // GET /catalog/brand-items/:idOrSlug when the router state has none (refresh / shared link).
     const [fetchedItem, setFetchedItem] = useState(null);
     const [detailItem, setDetailItem] = useState(null);
 
@@ -1311,8 +1285,7 @@ export default function BrandItemSellersPage() {
     }, [buyerAddress, sortMode]);
 
     // Single fetch function. A sequence number makes sure only the LATEST
-    // request ever touches state (an aborted/superseded request is ignored,
-    // including its `finally`).
+    // request ever touches state.
     const runQuery = useCallback((offset, { append = false, silent = false, limit = PAGE_SIZE } = {}) => {
         if (!brandItemId) {
             reqSeqRef.current += 1;
@@ -1384,7 +1357,7 @@ export default function BrandItemSellersPage() {
     // Leaving the page clears the header's seller search so it never leaks into other routes.
     useEffect(() => () => setSellerQuery(""), [setSellerQuery]);
 
-    // Product info for the panel when the router state doesn't have it (page opened by URL / refresh).
+    // Product info for the panel when the router state doesn't have it (URL / refresh).
     useEffect(() => {
         setDetailItem(null);
         if (!brandItemId) return undefined;
@@ -1393,13 +1366,11 @@ export default function BrandItemSellersPage() {
         const controller = new AbortController();
         fetchBrandItemInfo(brandItemId, { signal: controller.signal, token })
             .then((res) => { if (res?.success && res.item) setDetailItem(normalizeBrandItem(res.item)); })
-            .catch(() => { /* panel just keeps what it has; the info button still works */ });
+            .catch(() => { /* panel keeps what it has; the info button still works */ });
         return () => controller.abort();
     }, [brandItemId, brandItemHint, token]);
 
-    // Silent re-sort/re-fetch (rows stay visible) on tab switch or once the
-    // buyer's address resolves — this is the ONLY thing (besides realtime
-    // reconcile) that re-fetches, so nothing reshuffles under the reader.
+    // Silent re-sort/re-fetch (rows stay visible) on tab switch or once the buyer's address resolves.
     const isFirstSortRun = useRef(true);
     useEffect(() => {
         if (isFirstSortRun.current) { isFirstSortRun.current = false; return; }
@@ -1413,7 +1384,7 @@ export default function BrandItemSellersPage() {
         clearTimeout(reconcileTimerRef.current);
     }, []);
 
-    // Search / filters are active -> the page loads every seller in the background instead of on scroll.
+    // Search / filters active -> load every seller in the background instead of on scroll.
     const searchTokens = useMemo(
         () => String(sellerQuery || "").trim().split(/\s+/).map(norm).filter(Boolean),
         [sellerQuery]
@@ -1435,7 +1406,6 @@ export default function BrandItemSellersPage() {
     // ── REALTIME ────────────────────────────────────────────────────────
     const { socket, connected } = useSocket() || {};
 
-    // Quietly re-sync the whole loaded list (keeps as many rows as are loaded).
     const silentReload = useCallback(() => {
         const limit = Math.min(Math.max(itemsRef.current.length, PAGE_SIZE), MAX_RELOAD_SIZE);
         runQueryRef.current?.(0, { append: false, silent: true, limit });
@@ -1482,8 +1452,7 @@ export default function BrandItemSellersPage() {
         };
     }, [socket, brandItemId, brandItemHint?.id, detailItem?.id, scheduleReconcile, silentReload]);
 
-    // Safety net: poll while the socket is down, and resync when the tab
-    // becomes visible again (we may have missed events).
+    // Safety net: poll while the socket is down; resync when the tab becomes visible.
     useEffect(() => {
         const onVisible = () => { if (document.visibilityState === "visible") silentReload(); };
         document.addEventListener("visibilitychange", onVisible);
@@ -1503,9 +1472,8 @@ export default function BrandItemSellersPage() {
         [hasKnownDestination]
     );
 
-    // "Best price" is sorted client-side over the loaded pages (see header).
-    // Then a stable split: in-stock sellers keep their order on top,
-    // out-of-stock sellers keep theirs at the bottom.
+    // "Best price" is sorted client-side over the loaded pages. Then a stable
+    // split: in-stock sellers on top, out-of-stock at the bottom.
     const sortedItems = useMemo(() => {
         if (!items.length) return items;
         let list = items;
@@ -1520,7 +1488,7 @@ export default function BrandItemSellersPage() {
         return outOfStock.length ? [...inStock, ...outOfStock] : list;
     }, [items, sortMode, includeGst]);
 
-    // Search + filters, applied over every loaded seller. Order (sort) is preserved.
+    // Search + filters over every loaded seller. Order (sort) is preserved.
     const canCheckDelivery = isLoggedIn && hasKnownDestination;
     const maxMoqNum = Number(filters.maxMoq);
     const maxDaysNum = Number(filters.maxDays);
@@ -1550,8 +1518,7 @@ export default function BrandItemSellersPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sortMode, hasKnownDestination, filteredItems, deliverabilityVersion]);
 
-    // "Best price" badge: first in-stock, deliverable seller of the best-price order
-    // (only when there is something to compare against).
+    // "Best price" badge: first in-stock, deliverable seller (only when there is something to compare).
     const bestSubmissionId = useMemo(() => {
         if (sortMode !== "best_price" || filteredItems.length < 2) return null;
         return filteredItems.find((s) => !isSellerOutOfStock(s) && !checkDeliverable(s))?.submission_id ?? null;
@@ -1564,8 +1531,6 @@ export default function BrandItemSellersPage() {
     );
 
     // ── PRODUCT (what is selected) ──────────────────────────────────────
-    // Router state wins, then whatever the sellers response carried. The id always
-    // comes from the route so Sell / info / Buy keep working after a refresh.
     const product = useMemo(() => {
         const merged = mergeDefined(fetchedItem, detailItem, brandItemHint);
         return { ...merged, id: brandItemHint?.id || detailItem?.id || fetchedItem?.id || brandItemId };
@@ -1599,9 +1564,6 @@ export default function BrandItemSellersPage() {
     const cancelLogin = useCallback(() => setLoginPrompt(null), []);
 
     // ── BUY ─────────────────────────────────────────────────────────────
-    // Opens BuyNowModal in the same tick as the click. BuyNowModal resolves
-    // the shipping address and transport preference itself once its own
-    // "shipping" phase mounts — same as HomeProductFeed.handleBuySeller.
     const handleBuySeller = (seller) => {
         if (!effectiveLoggedIn) { setSlideTick((t) => t + 1); requireLogin(); return; }
         if (!token) { setSlideTick((t) => t + 1); requireLogin("You need to login to place an order with this seller."); return; }
@@ -1620,9 +1582,7 @@ export default function BrandItemSellersPage() {
         setItems((prev) => prev.map((row) => (row.submission_id === submissionId ? { ...row, ...patch } : row)));
     }, []);
 
-    // Runs when the own-listing modal's slide-to-confirm completes. Saves the
-    // price, the staged promotion plan, or both, then always re-syncs from the
-    // server (which also repairs the optimistic price after a failure).
+    // Saves the price, the staged promotion plan, or both, then always re-syncs from the server.
     const handleOwnPriceSave = async (submissionId, { basePrice, priceBasis, finalInclusive, priceChanged, promotionServices }) => {
         setSavingOwnPriceId(submissionId);
         let priceOk = null;
@@ -1651,10 +1611,11 @@ export default function BrandItemSellersPage() {
         silentReload();
     };
 
-    // Hide "Sell this product" if you already sell it (hint from the feed row,
-    // or your own row is in the loaded list).
+    // Hide "Sell this product" if you already sell it.
     const alreadySelling = brandItemHint?.has_own_listing === true || items.some((s) => isOwnSellerRow(s, currentUserId));
     const showFullSkeleton = loading && items.length === 0;
+    const canSell = !alreadySelling && !showFullSkeleton;
+    const sellClick = () => (effectiveLoggedIn ? setSellOpen(true) : requireLogin("Login to list your own offer for this product."));
 
     const sellerTotal = total ?? items.length;
     const countLabel = showFullSkeleton
@@ -1673,198 +1634,139 @@ export default function BrandItemSellersPage() {
     const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate("/home"));
 
     return (
-        <div className="bg-white">
-            <div className="mx-auto w-full max-w-[1200px] px-3 pb-24 pt-3 sm:px-4 lg:px-6 lg:pb-16">
-                <button
-                    type="button"
-                    onClick={goBack}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white pl-2.5 pr-3.5 text-[12.5px] font-bold tracking-wide transition hover:bg-black/[0.04] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006F83]"
-                    style={{ borderColor: C.hair, color: C.ink }}
-                >
-                    <ArrowLeft className="h-4 w-4" strokeWidth={2.4} /> Back
-                </button>
+        <div className="bg-[#F6F7F8]">
+            <div className="mx-auto w-full max-w-[1680px] px-3 pb-24 pt-3 sm:px-5 lg:px-8 lg:pb-14">
+                <nav className="flex items-center gap-2 text-[13px]" style={{ color: C.muted }}>
+                    <button type="button" onClick={goBack} className="inline-flex items-center gap-1 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006F83]" style={{ color: C.ink }}>
+                        <ArrowLeft className="h-4 w-4" strokeWidth={2.4} /> Back
+                    </button>
+                    {product.category_name && !isHiddenLabel(product.category_name) && (
+                        <><span aria-hidden>/</span><span className="truncate">{product.category_name}</span></>
+                    )}
+                </nav>
 
-                <div className="mt-3 grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-8">
+                <div className="mt-3 grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
                     <ProductPanel
                         product={product}
                         packaging={packaging}
                         resolving={resolvingProduct}
+                        sellerCount={total}
+                        canSell={canSell}
+                        onSell={sellClick}
                         onInfo={() => setInfoOpen(true)}
                         onImageOpen={(imgs) => imgs.length && setLightboxImages(imgs)}
                     />
 
-                    <section aria-label="Sellers" className="min-w-0">
-                        {/* Sticky toolbar: sits right under the global header. Search is in the Header. */}
-                        <div
-                            className="sticky z-20 -mx-3 bg-white/95 px-3 pb-2.5 pt-2 backdrop-blur-[10px] sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0"
-                            style={{ top: BELOW_HEADER }}
-                        >
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="min-w-0 truncate text-[15px] font-extrabold tracking-wide" style={{ color: C.ink }}>{countLabel}</h2>
+                    <section aria-label="Sellers" className="min-w-0 rounded-2xl border bg-white" style={{ borderColor: C.hair }}>
+                        {/* Sticky toolbar under the global Header. Search lives in the Header. */}
+                        <div className="sticky z-20 rounded-t-2xl border-b bg-white/95 px-3.5 py-3 backdrop-blur sm:px-4" style={{ top: BELOW_HEADER, borderColor: C.hair }}>
+                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                <h2 className="min-w-0 truncate text-[16px] font-extrabold" style={{ color: C.ink }}>{countLabel}</h2>
                                 {items.length > 1 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setFiltersOpen((v) => !v)}
-                                        aria-expanded={filtersOpen}
-                                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-white px-3 text-[11.5px] font-bold tracking-wide transition hover:bg-black/[0.03] active:scale-[0.98]"
-                                        style={{ borderColor: filtersOpen || activeFilterCount ? C.ink : C.hair, color: C.ink }}
-                                    >
-                                        <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.4} />
-                                        Filters
-                                        {activeFilterCount > 0 && (
-                                            <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-black px-1 text-[10px] font-extrabold text-white">{activeFilterCount}</span>
-                                        )}
-                                    </button>
+                                    <div className="flex max-w-full items-center gap-2">
+                                        <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                                            <SellerSortToggle value={sortMode} onChange={setSortMode} options={availableSortOptions} />
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setFiltersOpen((v) => !v)}
+                                            aria-expanded={filtersOpen}
+                                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-white px-3 text-[12px] font-bold transition hover:bg-black/[0.03] active:scale-[0.98]"
+                                            style={{ borderColor: filtersOpen || activeFilterCount ? C.ink : C.hair, color: C.ink }}
+                                        >
+                                            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.4} />
+                                            Filters
+                                            {activeFilterCount > 0 && <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-black px-1 text-[10px] font-extrabold text-white">{activeFilterCount}</span>}
+                                        </button>
+                                    </div>
                                 )}
                             </div>
 
-                            {items.length > 1 && (
-                                <div className="mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                    <SellerSortToggle value={sortMode} onChange={setSortMode} options={availableSortOptions} />
-                                </div>
-                            )}
-
                             <AnimatePresence initial={false}>
                                 {filtersOpen && items.length > 1 && (
-                                    <motion.div
-                                        key="filters"
-                                        initial={{ height: 0, opacity: 0 }}
-                                        animate={{ height: "auto", opacity: 1 }}
-                                        exit={{ height: 0, opacity: 0 }}
-                                        transition={{ duration: 0.2, ease: EASE }}
-                                        className="overflow-hidden"
-                                    >
-                                        <div className="mt-2.5 rounded-2xl border p-3" style={{ borderColor: C.hair, background: "#FAFAFA" }}>
+                                    <motion.div key="filters" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: EASE }} className="overflow-hidden">
+                                        <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-3">
                                             <div className="flex flex-wrap gap-1.5">
                                                 <FilterChip active={filters.inStock} onClick={() => setFilter("inStock", !filters.inStock)}>In stock</FilterChip>
                                                 <FilterChip active={filters.freight} onClick={() => setFilter("freight", !filters.freight)}>Freight included</FilterChip>
-                                                <FilterChip
-                                                    active={filters.deliverable}
-                                                    disabled={!canCheckDelivery}
-                                                    title={canCheckDelivery ? undefined : "Log in and set Deliver to"}
-                                                    onClick={() => setFilter("deliverable", !filters.deliverable)}
-                                                >
-                                                    Delivers to me
-                                                </FilterChip>
-                                                <FilterChip
-                                                    active={filters.myState}
-                                                    disabled={!myStateNorm}
-                                                    title={myStateNorm ? undefined : "Set Deliver to first"}
-                                                    onClick={() => setFilter("myState", !filters.myState)}
-                                                >
-                                                    In my state
-                                                </FilterChip>
+                                                <FilterChip active={filters.deliverable} disabled={!canCheckDelivery} title={canCheckDelivery ? undefined : "Log in and set Deliver to"} onClick={() => setFilter("deliverable", !filters.deliverable)}>Delivers to me</FilterChip>
+                                                <FilterChip active={filters.myState} disabled={!myStateNorm} title={myStateNorm ? undefined : "Set Deliver to first"} onClick={() => setFilter("myState", !filters.myState)}>In my state</FilterChip>
                                             </div>
-
-                                            <div className="mt-3 grid grid-cols-2 gap-3">
-                                                <label className="flex flex-col gap-1">
-                                                    <span className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>MOQ up to ({unitWord}s)</span>
-                                                    <input
-                                                        type="number"
-                                                        inputMode="numeric"
-                                                        min="1"
-                                                        value={filters.maxMoq}
-                                                        onChange={(e) => setFilter("maxMoq", e.target.value === "" ? "" : String(Math.max(1, Math.floor(Number(e.target.value) || 1))))}
-                                                        placeholder="Any"
-                                                        className="h-9 rounded-lg border bg-white px-2.5 text-[13px] font-semibold outline-none focus:border-black"
-                                                        style={{ borderColor: C.hair, color: C.ink }}
-                                                    />
-                                                </label>
-                                                <label className="flex flex-col gap-1">
-                                                    <span className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Delivery within</span>
-                                                    <select
-                                                        value={filters.maxDays}
-                                                        disabled={!hasKnownDestination}
-                                                        onChange={(e) => setFilter("maxDays", e.target.value)}
-                                                        className="h-9 rounded-lg border bg-white px-2 text-[13px] font-semibold outline-none focus:border-black disabled:opacity-50"
-                                                        style={{ borderColor: C.hair, color: C.ink }}
-                                                    >
-                                                        <option value="">{hasKnownDestination ? "Any time" : "Set Deliver to"}</option>
-                                                        {DELIVERY_DAY_OPTIONS.map((d) => <option key={d} value={d}>{d} days</option>)}
-                                                    </select>
-                                                </label>
-                                            </div>
-
-                                            {filterActive && (
-                                                <button type="button" onClick={clearAllFilters} className="mt-3 text-[12px] font-bold underline-offset-2 hover:underline" style={{ color: C.buy }}>
-                                                    Clear search and filters
-                                                </button>
-                                            )}
+                                            <label className="flex flex-col gap-1">
+                                                <span className="text-[12px] font-semibold" style={{ color: C.muted }}>MOQ up to ({unitWord}s)</span>
+                                                <input
+                                                    type="number" inputMode="numeric" min="1" value={filters.maxMoq} placeholder="Any"
+                                                    onChange={(e) => setFilter("maxMoq", e.target.value === "" ? "" : String(Math.max(1, Math.floor(Number(e.target.value) || 1))))}
+                                                    className="h-9 w-28 rounded-lg border bg-white px-2.5 text-[13px] font-semibold outline-none focus:border-black" style={{ borderColor: C.hair, color: C.ink }}
+                                                />
+                                            </label>
+                                            <label className="flex flex-col gap-1">
+                                                <span className="text-[12px] font-semibold" style={{ color: C.muted }}>Delivery within</span>
+                                                <select
+                                                    value={filters.maxDays} disabled={!hasKnownDestination} onChange={(e) => setFilter("maxDays", e.target.value)}
+                                                    className="h-9 w-32 rounded-lg border bg-white px-2 text-[13px] font-semibold outline-none focus:border-black disabled:opacity-50" style={{ borderColor: C.hair, color: C.ink }}
+                                                >
+                                                    <option value="">{hasKnownDestination ? "Any time" : "Set Deliver to"}</option>
+                                                    {DELIVERY_DAY_OPTIONS.map((d) => <option key={d} value={d}>{d} days</option>)}
+                                                </select>
+                                            </label>
+                                            {filterActive && <button type="button" onClick={clearAllFilters} className="pb-2 text-[12.5px] font-bold hover:underline" style={{ color: C.buy }}>Clear all</button>}
                                         </div>
                                     </motion.div>
                                 )}
                             </AnimatePresence>
 
-                            {searchTokens.length > 0 && (
-                                <p className="mt-2 text-[11.5px] font-semibold tracking-wide" style={{ color: C.muted }}>
-                                    Searching sellers for “{String(sellerQuery).trim()}”
-                                </p>
-                            )}
+                            {searchTokens.length > 0 && <p className="mt-2 text-[12px] font-semibold" style={{ color: C.muted }}>Searching sellers for “{String(sellerQuery).trim()}”</p>}
                             {loadingAll && (
-                                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide" style={{ color: C.muted }}>
+                                <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: C.muted }}>
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                     Checking all sellers… {items.length}{total != null ? ` of ${total}` : ""}
                                 </p>
                             )}
-                            {cappedAll && (
-                                <p className="mt-1.5 text-[11px] font-semibold tracking-wide" style={{ color: C.buy }}>
-                                    Results cover the first {MAX_FILTER_LOAD} sellers. Narrow the search to see others.
-                                </p>
-                            )}
+                            {cappedAll && <p className="mt-1.5 text-[12px] font-semibold" style={{ color: C.buy }}>Results cover the first {MAX_FILTER_LOAD} sellers. Narrow the search to see others.</p>}
                         </div>
 
-                        <div className="mt-1 flex flex-col gap-2.5" style={{ opacity: isRefreshing ? 0.7 : 1, transition: "opacity 0.15s ease" }}>
+                        <SellerTableHeader />
+
+                        <div style={{ opacity: isRefreshing ? 0.7 : 1, transition: "opacity 0.15s ease" }}>
                             {showFullSkeleton ? (
-                                Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={i} />)
+                                Array.from({ length: 5 }).map((_, i) => <RowSkeleton key={i} />)
                             ) : error && items.length === 0 ? (
-                                <div className="flex flex-col items-center gap-3 rounded-2xl border px-6 py-12 text-center" style={{ borderColor: C.hair }}>
+                                <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
                                     <p className="text-[13px] font-semibold" style={{ color: C.muted }}>{error}</p>
-                                    <button
-                                        type="button"
-                                        onClick={() => { setError(null); runQuery(0, { append: false, silent: false }); }}
-                                        className="rounded-xl px-4 py-2 text-[12.5px] font-bold text-white active:scale-[0.98]"
-                                        style={{ background: C.primary }}
-                                    >
-                                        Try again
-                                    </button>
+                                    <button type="button" onClick={() => { setError(null); runQuery(0, { append: false, silent: false }); }} className="rounded-lg px-4 py-2 text-[13px] font-bold text-white active:scale-[0.98]" style={{ background: C.ink }}>Try again</button>
                                 </div>
                             ) : sortedItems.length > 0 && filteredItems.length === 0 ? (
                                 loadingAll ? (
-                                    <div className="flex items-center justify-center gap-2 rounded-2xl border px-6 py-12 text-[12.5px] font-semibold" style={{ borderColor: C.hair, color: C.muted }}>
+                                    <div className="flex items-center justify-center gap-2 px-6 py-14 text-[13px] font-semibold" style={{ color: C.muted }}>
                                         <Loader2 className="h-4 w-4 animate-spin" /> Checking all sellers…
                                     </div>
                                 ) : (
-                                    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-14 text-center" style={{ borderColor: "rgba(11,17,22,0.18)" }}>
+                                    <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
                                         <SearchX className="h-6 w-6" style={{ color: C.muted }} />
-                                        <p className="text-[13.5px] font-bold" style={{ color: C.ink }}>No sellers match</p>
-                                        <p className="max-w-[260px] text-[12px] font-medium leading-snug" style={{ color: C.muted }}>
-                                            Try a different name or city, or loosen the filters.
-                                        </p>
-                                        <button type="button" onClick={clearAllFilters} className="mt-1 rounded-xl px-4 py-2 text-[12.5px] font-bold text-white active:scale-[0.98]" style={{ background: C.primary }}>
-                                            Clear search and filters
-                                        </button>
+                                        <p className="text-[14px] font-bold" style={{ color: C.ink }}>No sellers match</p>
+                                        <p className="max-w-[280px] text-[12.5px] leading-snug" style={{ color: C.muted }}>Try a different name or city, or remove a filter.</p>
+                                        <button type="button" onClick={clearAllFilters} className="mt-1 rounded-lg px-4 py-2 text-[13px] font-bold text-white active:scale-[0.98]" style={{ background: C.ink }}>Clear all</button>
                                     </div>
                                 )
                             ) : sortedItems.length === 0 ? (
-                                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-dashed px-6 py-14 text-center" style={{ borderColor: "rgba(11,17,22,0.18)" }}>
+                                <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
                                     <Store className="h-6 w-6" style={{ color: C.muted }} />
-                                    <p className="text-[13.5px] font-bold" style={{ color: C.ink }}>No sellers are listing this yet</p>
-                                    <p className="max-w-[260px] text-[12px] font-medium leading-snug" style={{ color: C.muted }}>
-                                        Be the first to list it and buyers will find you here.
-                                    </p>
+                                    <p className="text-[14px] font-bold" style={{ color: C.ink }}>No one sells this yet</p>
+                                    <p className="max-w-[280px] text-[12.5px] leading-snug" style={{ color: C.muted }}>List it and buyers will find you here.</p>
+                                    {canSell && <button type="button" onClick={sellClick} className="mt-1 rounded-lg px-4 py-2 text-[13px] font-bold text-white" style={{ background: C.sell }}>Sell this product</button>}
                                 </div>
                             ) : (
                                 <>
-                                    {filteredItems.map((s, i) => {
+                                    {filteredItems.map((s) => {
                                         const isOwn = isOwnSellerRow(s, currentUserId);
                                         const outOfStock = isSellerOutOfStock(s);
-                                        // Seller doesn't ship to the buyer's selected address -> no buy action at all.
+                                        // Seller doesn't ship to the buyer's selected address -> no buy action.
                                         const notDeliverable = !isOwn && !outOfStock && isLoggedIn ? checkDeliverable(s) : null;
                                         return (
                                             <SellerRow
                                                 key={s.submission_id}
                                                 s={s}
-                                                idx={i}
                                                 sortMode={sortMode}
                                                 includeGst={includeGst}
                                                 isFastest={fastestSubmissionId != null && s.submission_id === fastestSubmissionId}
@@ -1889,20 +1791,6 @@ export default function BrandItemSellersPage() {
                             )}
                             {hasMore && !loading && !filterActive && <div ref={sentinelRef} className="h-1" />}
                         </div>
-
-                        {!showFullSkeleton && !alreadySelling && (
-                            <div className="mt-4">
-                                <button
-                                    onClick={() => (effectiveLoggedIn ? setSellOpen(true) : requireLogin("Login to list your own offer for this product."))}
-                                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-3 text-[14px] font-bold tracking-wide text-white shadow-[0_8px_16px_-10px_rgba(30,120,214,0.9)] transition-colors duration-150 active:scale-[0.99]"
-                                    style={{ background: C.sell, borderColor: C.sell }}
-                                    onMouseEnter={(e) => { e.currentTarget.style.background = C.sellDeep; e.currentTarget.style.borderColor = C.sellDeep; }}
-                                    onMouseLeave={(e) => { e.currentTarget.style.background = C.sell; e.currentTarget.style.borderColor = C.sell; }}
-                                >
-                                    <Store className="h-4 w-4" /> Sell this product
-                                </button>
-                            </div>
-                        )}
                     </section>
                 </div>
             </div>
@@ -1976,4 +1864,4 @@ export default function BrandItemSellersPage() {
             </div>
         </div>
     );
-}
+}   
