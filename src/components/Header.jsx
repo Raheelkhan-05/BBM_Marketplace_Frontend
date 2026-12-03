@@ -12,11 +12,18 @@
 //   Other (non-Home) routes show the "Filter: Category: X" chip while a category is selected.
 // Search is ONE instance, repositioned with CSS order, so there is no duplicate autocomplete/animation.
 // Sticky; publishes its live height as --bbm-header-h (the feed's sticky offset and the mega panel use it).
+//
+// SELLERS ROUTE (/brand-item/:id/sellers) — this revision:
+//   The search box, Deliver to and GST are shown there too. On that route the search box is NOT the
+//   marketplace search: it filters the seller list of the open product (SellerSearchContext), so a
+//   buyer with 100s of sellers can type a name / city and get there at once. The category rail is
+//   Home-only and stays hidden on this route.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, LogOut, Mail, Phone, Store, User, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useHomeFilters } from "../context/HomeFiltersContext.jsx";
+import { useSellerSearch } from "../context/SellerSearchContext.jsx";
 import SmartLink from "./SmartLink.jsx";
 // import Logo_New from "/Logo_New.jpeg";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -322,12 +329,18 @@ export default function Header() {
     pathname.startsWith("/brand/") ||
     pathname.startsWith("/seller/");
 
+  // /brand-item/<id or slug>/sellers — the page that lists every seller of one product.
+  const isSellersRoute = /^\/brand-item\/[^/]+\/sellers\/?$/.test(pathname);
+  // Search, Deliver to and GST are shown on both.
+  const showTools = isHomePage || isSellersRoute;
+
   const navigate = useNavigate();
   const { effectiveLoggedIn, profile, user, signOut } = useAuth();
   const {
     query, setQuery, shopName, feedActive,
     activeCategory, activeSubcategory, setCategoryFilter, includeGst, setIncludeGst,
   } = useHomeFilters();
+  const { query: sellerQuery, setQuery: setSellerQuery } = useSellerSearch();
 
   const headerRef = useRef(null);
   const info = accountInfo(profile, user);
@@ -373,6 +386,23 @@ export default function Header() {
   const clearCategory = useCallback(() => setCategoryFilter(null, null), [setCategoryFilter]);
   const clearSubcategory = useCallback(() => setCategoryFilter(activeCategory, null), [setCategoryFilter, activeCategory]);
 
+  // One search box, two meanings: marketplace search on Home, seller search on the sellers route.
+  const searchProps = isSellersRoute
+    ? {
+      value: sellerQuery,
+      onChange: setSellerQuery,
+      onSubmit: (trimmed) => setSellerQuery(trimmed),
+      placeholder: "Search sellers by name, city or state…",
+      allowSuggestionsToggle: false,
+    }
+    : {
+      value: query,
+      onChange: handleChange,
+      onSubmit: handleSubmit,
+      onSuggestionSelect: handleSuggestionSelect,
+      placeholder: shopName ? `Search in ${shopName}…` : undefined,
+    };
+
   return (
     <header
       ref={headerRef}
@@ -385,23 +415,19 @@ export default function Header() {
         </SmartLink>
 
         {/* The single search instance: own row on phones, inline from md up. */}
-        {isHomePage && (
+        {showTools && (
           <div className="order-10 w-full basis-full min-w-0 md:order-none md:w-auto md:basis-0 md:flex-1 lg:max-w-[960px]">
             <MarketplaceSearchBar
               flush
-              value={query}
-              onChange={handleChange}
-              onSubmit={handleSubmit}
-              onSuggestionSelect={handleSuggestionSelect}
-              placeholder={shopName ? `Search in ${shopName}…` : undefined}
               clearOnSubmit={false}
               suggestionsDirection="down"
+              {...searchProps}
             />
           </div>
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0 lg:ml-auto lg:gap-4">
-          {isHomePage && (
+          {showTools && (
             <>
               <div className="hidden lg:block">
                 <DeliverToBar />
@@ -427,7 +453,7 @@ export default function Header() {
         </div>
 
         {/* Below lg: Deliver to + GST under the search. */}
-        {isHomePage && (
+        {showTools && (
           <div className="order-20 flex w-full basis-full items-center justify-between gap-3 lg:hidden">
             <div className="min-w-0">
               <DeliverToBar />

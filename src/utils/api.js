@@ -1004,6 +1004,15 @@ export async function fetchBrandItemSellers(brandItemId, { sort = "relevance", l
   return res.json();
 }
 
+// GET /api/catalog/brand-items/:brandItemId  (UUID or slug) -> { success, item }
+export async function fetchBrandItemInfo(brandItemId, { signal, token } = {}) {
+  const res = await fetch(`${API_BASE}/catalog/brand-items/${encodeURIComponent(brandItemId)}`, {
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  return res.json();
+}
+
 export async function fetchProductSearchMerged(q, { limit = 20, offset = 0, categoryId, signal, token } = {}) {
   const params = new URLSearchParams({ q, limit, offset });
   if (categoryId) params.set("categoryId", categoryId);

@@ -3,10 +3,14 @@
 // NOTE: NotificationsProvider, CartProvider, ChatProvider, ListingsProvider,
 // HelpRequestProvider, TransportLibraryProvider and HomeFiltersProvider are provided ONCE by AppShell.
 // Do not re-wrap them here.
+//
+// SellerSearchProvider wraps Header + page so the Header's search box can drive the
+// seller list on /brand-item/:id/sellers.
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "./Header.jsx";
 import { BuyerAddressProvider } from "../context/BuyerAddressContext.jsx";
+import { SellerSearchProvider } from "../context/SellerSearchContext.jsx";
 import PublicFooter from "./PublicFooter.jsx";
 import PublicServicesStrip from "./PublicServicesStrip.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -40,31 +44,33 @@ export default function Layout() {
 
   return (
     <BuyerAddressProvider>
-      <OrderResumeProvider>
-        <div className="relative min-h-screen bg-[#FFFFFF] overflow-x-clip">
-          <div className="relative z-1">
-            <Header onOpenRfq={() => setRfqOpen(true)} />
+      <SellerSearchProvider>
+        <OrderResumeProvider>
+          <div className="relative min-h-screen bg-[#FFFFFF] overflow-x-clip">
+            <div className="relative z-1">
+              <Header onOpenRfq={() => setRfqOpen(true)} />
 
-            <main className={showBottomNav ? "pb-0 md:pb-0" : ""}>
-              <Outlet />
-            </main>
+              <main className={showBottomNav ? "pb-0 md:pb-0" : ""}>
+                <Outlet />
+              </main>
 
-            {isHome && !isLoggedIn && !initializing && <PublicServicesStrip />}
+              {isHome && !isLoggedIn && !initializing && <PublicServicesStrip />}
 
-            <PublicFooter dock />
+              <PublicFooter dock />
+            </div>
+
+            {/* <div className="hidden md:block">
+              <HelpBulb />
+            </div> */}
+
+            <CreditNotificationToast />
+            <OrderNotificationToast />
+            <ChatNotificationToast />
+            <TransportResolutionBanner />
+            <GlobalBuyNowLauncher />
           </div>
-
-          {/* <div className="hidden md:block">
-            <HelpBulb />
-          </div> */}
-
-          <CreditNotificationToast />
-          <OrderNotificationToast />
-          <ChatNotificationToast />
-          <TransportResolutionBanner />
-          <GlobalBuyNowLauncher />
-        </div>
-      </OrderResumeProvider>
+        </OrderResumeProvider>
+      </SellerSearchProvider>
     </BuyerAddressProvider>
   );
 }
