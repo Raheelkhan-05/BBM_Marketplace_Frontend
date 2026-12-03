@@ -27,7 +27,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion";
-import { ArrowLeft, MapPin, Truck, Boxes, Store, Lock, Zap, Ban, Pencil, X, ChevronRight, ChevronLeft, Loader2, Info, Package, Clock, BadgePercent, SlidersHorizontal, SearchX } from "lucide-react";
+import { ArrowLeft, MapPin, Truck, Boxes, Store, Lock, Zap, Ban, Pencil, X, ChevronRight, ChevronLeft, Loader2, Info, Package, ShoppingCart, Check, Clock, BadgePercent, SlidersHorizontal, SearchX } from "lucide-react";
 import { fetchBrandItemSellers, fetchBrandItemInfo, updateSellerProductSubmission, fetchOrderConstraints } from "../utils/api";
 import { useBuyerAddress } from "../context/BuyerAddressContext.jsx";
 import { useSocket } from "../context/SocketContext.jsx";
@@ -45,6 +45,10 @@ import { useSellerSearch } from "../context/SellerSearchContext.jsx";
 import { deriveDisplayPrices, hasOuterPack, getSaleUnit, round2 } from "../shared/packUnits.js";
 import { checkLocationServiceable } from "../shared/orderConstraints.js";
 import { toBuyerSellerPayload } from "../utils/buyerSellerPayload";
+import { useCart } from "../context/CartContext.jsx";
+import { addToCart, removeFromCart } from "../utils/cartApi.js";
+import { purchaseLimits } from "../utils/pricing.js";
+import { track } from "../lib/analytics.js";
 import { resizedImageUrl } from "../utils/imageUrl";
 
 const C = {
@@ -1095,10 +1099,83 @@ function SellerTableHeader() {
     );
 }
 
+// Same default basis rule as the Home feed / BuyNowModal, so lines added here and there agree.
+const cartBasisFor = (s) => (Number(s.units_per_master_pack) >= 1 ? "per_master_pack" : "per_pack");
+
+// Add to cart at the seller's minimum order quantity (quantity is changed in the cart).
+// Uses the same CartContext + cart API as the Home feed. Once added it shows "In cart" with Remove.
+function SellerCartButton({ seller: s, token, isLoggedIn, onRequireLogin, onToast }) {
+    const { getLine, setLine } = useCart();
+    const id = s.submission_id;
+    const line = getLine(id);
+    const basis = line?.basis || cartBasisFor(s);
+    const lim = useMemo(() => purchaseLimits({
+        purchase_basis: basis, pack_size: s.pack_size, units_per_master_pack: s.units_per_master_pack,
+        moq: s.moq, stock_type: s.stock_type, available_stock: s.stock_quantity,
+    }), [basis, s.pack_size, s.units_per_master_pack, s.moq, s.stock_type, s.stock_quantity]);
+    const [busy, setBusy] = useState(false);
+
+    const needLogin = () => {
+        if (!isLoggedIn || !token) { onRequireLogin?.(); return true; }
+        return false;
+    };
+
+    const add = async (e) => {
+        e.stopPropagation();
+        if (busy || lim.outOfStock || needLogin()) return;
+        setBusy(true);
+        let res = null;
+        try { res = await addToCart(token, { submissionId: id, quantity: Number(lim.min), purchaseBasis: basis }); } catch { res = null; }
+        setBusy(false);
+        if (!res?.success) { onToast?.(res?.message || "Couldn't add to cart."); return; }
+        setLine(id, Number(lim.min), basis);
+        track("add_to_cart", { source: "seller_page", purchase_basis: basis, quantity: Number(lim.min) });
+        onToast?.("Added to cart");
+    };
+
+    const remove = async (e) => {
+        e.stopPropagation();
+        if (busy || needLogin()) return;
+        setBusy(true);
+        let res = null;
+        try { res = await removeFromCart(token, id); } catch { res = null; }
+        setBusy(false);
+        if (res && res.success === false) { onToast?.(res.message || "Couldn't remove the item."); return; }
+        setLine(id, 0);
+        onToast?.("Removed from cart");
+    };
+
+    if (line) {
+        return (
+            <div className="relative z-10 flex h-10 items-center justify-between gap-2 rounded-lg border px-3 md:w-full" style={{ borderColor: "#22A06B66", background: "#22A06B14" }}>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13.5px] font-bold" style={{ color: C.greenInk }}>
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} /> In cart
+                </span>
+                <button type="button" onClick={remove} disabled={busy} className="whitespace-nowrap text-[11.5px] font-bold underline-offset-2 hover:underline disabled:opacity-50" style={{ color: C.muted }}>
+                    {busy ? "…" : "Remove"}
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <button
+            type="button"
+            onClick={add}
+            disabled={busy || lim.outOfStock}
+            className="relative z-10 flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[14px] font-bold transition-transform active:scale-[0.98] disabled:opacity-60 md:w-full"
+            style={{ background: "#FFD60A", color: C.ink }}
+        >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
+            Add to cart
+        </button>
+    );
+}
+
 function SellerRow({
     s, sortMode, includeGst, isFastest, isBest, isOwn, isLoggedIn, notDeliverable, buyerAddress,
     showOutOfStockLabel, token, savingOwn, slideTick,
-    onBuy, onRequireLogin, onOwnApply, onEditOwn,
+    onBuy, onRequireLogin, onOwnApply, onEditOwn, onToast,
 }) {
     const pricing = sellerPricingForMode(s, sortMode, includeGst);
     const outOfStock = isSellerOutOfStock(s);
@@ -1183,19 +1260,21 @@ function SellerRow({
                     )}
                 </div>
 
-                {/* Action: full-width slider on mobile, button column on md+ */}
+                {/* Action. md+: Buy now with Add to cart stacked under it. Mobile: slider and Add to cart in one row. */}
                 <div className="col-span-2 lg:col-span-1">
                     {isOwn ? (
                         <button type="button" onClick={(e) => { e.stopPropagation(); onEditOwn(s.submission_id); }} className="relative z-10 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold text-white" style={{ background: C.ink }}>
                             <Pencil className="h-3.5 w-3.5" /> Edit listing
                         </button>
                     ) : interactive && isLoggedIn ? (
-                        <>
-                            <div data-swipe-buy="" className="relative z-10 md:hidden" onClick={(e) => e.stopPropagation()}>
-                                <SlideToConfirm label="Swipe to buy" busyLabel="Opening…" doneLabel="Opening…" resetKey={`${s.submission_id}:${slideTick}`} onConfirm={onBuy} />
-                            </div>
-                            <span className="hidden h-10 w-full items-center justify-center rounded-lg text-[13px] font-bold text-white md:flex" style={{ background: C.buy }}>Buy now</span>
-                        </>
+                        <div className="flex items-stretch gap-2 md:flex-col">
+                            {/* <div data-swipe-buy="" className="relative z-10 min-w-0 flex-1 md:hidden" onClick={(e) => e.stopPropagation()}>
+                                <SlideToConfirm compact label="Swipe to buy" busyLabel="Opening…" doneLabel="Opening…" resetKey={`${s.submission_id}:${slideTick}`} onConfirm={onBuy} />
+                            </div> */}
+
+                            <SellerCartButton seller={s} token={token} isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin} onToast={onToast} />
+                            <span className="h-10 w-full items-center justify-center rounded-lg text-[15px] font-bold text-white flex" style={{ background: C.buy }}>Buy now</span>
+                        </div>
                     ) : null}
                 </div>
             </div>
@@ -1564,10 +1643,11 @@ export default function BrandItemSellersPage() {
     const cancelLogin = useCallback(() => setLoginPrompt(null), []);
 
     // ── BUY ─────────────────────────────────────────────────────────────
-    const handleBuySeller = (seller) => {
+    // intent (optional) = { quantity, basis } to pre-fill checkout; the slider/row start a purchase without one.
+    const handleBuySeller = (seller, intent = null) => {
         if (!effectiveLoggedIn) { setSlideTick((t) => t + 1); requireLogin(); return; }
         if (!token) { setSlideTick((t) => t + 1); requireLogin("You need to login to place an order with this seller."); return; }
-        setBuySeller(seller);
+        setBuySeller({ seller, intent });
     };
 
     const closeBuyModal = () => {
@@ -1575,7 +1655,7 @@ export default function BrandItemSellersPage() {
         setSlideTick((t) => t + 1); // slider snaps back to the start
     };
 
-    const buyerSellerPayload = buySeller ? toBuyerSellerPayload(buySeller) : null;
+    const buyerSellerPayload = buySeller ? toBuyerSellerPayload(buySeller.seller) : null;
 
     // ── OWN LISTING ─────────────────────────────────────────────────────
     const patchOwnListing = useCallback((submissionId, patch) => {
@@ -1780,6 +1860,7 @@ export default function BrandItemSellersPage() {
                                                 savingOwn={savingOwnPriceId === s.submission_id}
                                                 slideTick={slideTick}
                                                 onBuy={() => handleBuySeller(s)}
+                                                onToast={(message) => showToast(message, 2200)}
                                                 onRequireLogin={() => requireLogin("Login to view real seller pricing.")}
                                                 onOwnApply={(payload) => handleOwnPriceSave(s.submission_id, payload)}
                                                 onEditOwn={setEditingSubmissionId}
@@ -1824,6 +1905,15 @@ export default function BrandItemSellersPage() {
                             subcategory_name: product.subcategory_name,
                         }}
                         onClose={closeBuyModal}
+                        resumeIntent={buySeller.intent ? {
+                            source: "buynow",
+                            offerId: buySeller.seller.submission_id,
+                            quantity: buySeller.intent.quantity,
+                            basis: buySeller.intent.basis,
+                            orderMode: "standard",
+                            notes: "",
+                            addressId: null,
+                        } : undefined}
                     />
                 )}
             </AnimatePresence>
@@ -1864,4 +1954,4 @@ export default function BrandItemSellersPage() {
             </div>
         </div>
     );
-}   
+}
