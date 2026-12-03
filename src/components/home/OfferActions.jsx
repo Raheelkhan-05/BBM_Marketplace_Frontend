@@ -199,13 +199,13 @@ export default function OfferActions({
                         </div>
                         <div className=" items-stretch gap-2 flex">
                             <button type="button" onClick={addLine} disabled={!!busy || blocked}
-                                className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] text-[20px] font-extrabold transition-transform active:scale-[0.98] disabled:opacity-60"
+                                className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] text-[15px] font-extrabold transition-transform active:scale-[0.98] disabled:opacity-60"
                                 style={{ color: INK, background: YELLOW }}>
                                 {busy === "cart" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
                                 Add to cart
                             </button>
                             <button type="button" onClick={buyNow} disabled={!!busy || blocked}
-                                className="flex h-11 flex-1 items-center justify-center rounded-xl text-[20px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                                className="flex h-11 flex-1 items-center justify-center rounded-xl text-[16px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
                                 style={{ background: "#F4511E", boxShadow: "0 6px 14px -8px rgba(244,81,30,0.8)" }}>
                                 Buy now
                             </button>
