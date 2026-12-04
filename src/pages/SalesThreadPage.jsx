@@ -6,6 +6,9 @@
 // The composer is its own component, so typing never re-renders the log.
 // Sending is optimistic: the entry shows instantly (local: true) and is saved in the background, in order.
 //
+// Photos: shown as medium previews inside the bubble (WhatsApp style); a tap opens the in-app ImageViewer
+// (gallery of every photo in this thread, zoom, swipe, download, share). Nothing is opened in a new tab.
+//
 // Composer: one full-width bar. "+" opens a menu (Add files, Add product [cold calls], Send quotation, Set reminder,
 // Mark as won, Mark as lost). A cold call starts with no product: a banner + the menu ask for it, and "Send quotation"
 // stays unavailable until it is added (the heading updates the moment it is saved).
@@ -14,7 +17,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import {
-    ArrowLeft, ArrowDown, Send, Paperclip, X, FileText, FileSpreadsheet, Download, Receipt, Loader2, ChevronDown,
+    ArrowLeft, ArrowDown, Send, Paperclip, X, FileText, FileSpreadsheet, Receipt, Loader2, ChevronDown,
     Phone, Mail, RotateCw, AlertCircle, BadgeCheck, Plus, Trophy, XCircle, RotateCcw, Bell, PackagePlus
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -28,14 +31,16 @@ import useChatSocket from "../hooks/useChatSocket.js";
 import useMentions from "../hooks/useMentions.js";
 import { fetchChatParticipants, markChatRead, uploadChatFile } from "../utils/salesChatApi.js";
 import { postThreadEntry } from "../utils/salesExtrasApi.js";
-import { VoicePlayer, VoiceRecordingBar, SendOrMic, useVoiceRecorder } from "../components/team/chat/VoiceNote.jsx";
+import { VoiceRecordingBar, SendOrMic, useVoiceRecorder } from "../components/team/chat/VoiceNote.jsx";
 import { ReplyBar, ReplyHover, ReplyQuote, SwipeRow, snippetOf } from "../components/team/chat/ReplyBits.jsx";
-import { OtherBubble, Attachment as ChatAttachment, BodyText, TypingLine, ParticipantStack, MentionList } from "../components/team/chat/ChatBits.jsx";
+import { OtherBubble, BodyText, TypingLine, ParticipantStack, MentionList } from "../components/team/chat/ChatBits.jsx";
+import { AttachmentList, isImage, readImageSize } from "../components/team/chat/ChatMedia.jsx";
+import ImageViewer from "../components/team/chat/ImageViewer.jsx";
 import ParticipantsSheet from "../components/team/chat/ParticipantsSheet.jsx";
 import SalesAddProductSheet from "../components/sales/SalesAddProductSheet.jsx";
 import {
     ALLOWED_FILES, FILE_ACCEPT, MAX_FILE_BYTES, MAX_FILES, GSTIN_RE, cleanGstin, threadContacts,
-    clock, dateTime, dayLabel, fileSize, inr, qty, dateShort,
+    clock, dateTime, dayLabel, inr, qty, dateShort,
 } from "../components/sales/salesThreadFmt.js";
 import { ContactRowsEditor, blankContact, collectContacts } from "../components/sales/ContactFields.jsx";
 import "../components/sales/sales-threads.css";
@@ -97,21 +102,6 @@ function FileIcon({ name }) {
     return /\.(xlsx?|csv)$/i.test(name || "") ? <FileSpreadsheet size={18} /> : <FileText size={18} />;
 }
 
-function Attachment({ a }) {
-    if ((a.type || "").startsWith("audio/")) return <VoicePlayer src={a.url} duration={a.duration} />;
-
-    if ((a.type || "").startsWith("image/") && a.url) {
-        return <a className="st-img" href={a.url} target="_blank" rel="noreferrer" aria-label={`Open ${a.name}`}><img src={a.url} alt={a.name} loading="lazy" /></a>;
-    }
-    return (
-        <a className="st-file" href={a.url || undefined} target="_blank" rel="noreferrer" aria-disabled={!a.url}>
-            <FileIcon name={a.name} />
-            <span><b>{a.name}</b><small>{fileSize(a.size)}</small></span>
-            <Download size={14} aria-hidden="true" />
-        </a>
-    );
-}
-
 function QuoteCard({ e, busyKey, onRetry }) {
     const q = e.quote;
     if (!q) return <p className="st-body">{e.body}</p>;
@@ -146,7 +136,7 @@ function QuoteCard({ e, busyKey, onRetry }) {
     );
 }
 
-const Entry = memo(function Entry({ e, busyKey, onRetry, onResend, onDiscard, onReply, ownerId, who, tagNames }) {
+const Entry = memo(function Entry({ e, busyKey, onRetry, onResend, onDiscard, onReply, onOpenImage, ownerId, who, tagNames }) {
     if (e.kind === "system") return <div className="st-sys"><span>{e.body}</span><time>{clock(e.createdAt)}</time></div>;
     const canReply = !e.local && !e.failed;
     const row = (node) => <SwipeRow id={e.id} disabled={!canReply} onReply={() => onReply(e)}>{node}</SwipeRow>;
@@ -161,7 +151,7 @@ const Entry = memo(function Entry({ e, busyKey, onRetry, onResend, onDiscard, on
                 {isQuote
                     ? <QuoteCard e={e} busyKey={busyKey} onRetry={onRetry} />
                     : e.body && <p className="st-body"><BodyText body={e.body} names={tagNames} meName={who(ownerId, "")} /></p>}
-                {e.attachments?.length > 0 && <div className="st-atts">{e.attachments.map((a) => <ChatAttachment key={a.path} a={a} />)}</div>}
+                {e.attachments?.length > 0 && <AttachmentList attachments={e.attachments} onOpenImage={onOpenImage} />}
                 {hover}
             </OtherBubble>,
         );
@@ -172,7 +162,7 @@ const Entry = memo(function Entry({ e, busyKey, onRetry, onResend, onDiscard, on
                 {quote}
                 {e.kind === "quote" ? <QuoteCard e={e} busyKey={busyKey} onRetry={onRetry} /> : e.body && <p className="st-body"><BodyText body={e.body} names={tagNames} /></p>}
                 {e.attachments?.length > 0 && (
-                    <div className="st-atts">{e.attachments.map((a) => <Attachment key={a.path} a={a} />)}</div>
+                    <AttachmentList attachments={e.attachments} onOpenImage={onOpenImage} sending={!!e.local && !e.failed} />
                 )}
                 {hover}
                 <time dateTime={e.createdAt}>{clock(e.createdAt)}</time>
@@ -188,7 +178,7 @@ const Entry = memo(function Entry({ e, busyKey, onRetry, onResend, onDiscard, on
     );
 });
 
-const Timeline = memo(function Timeline({ entries, busyKey, onRetry, onReply, onResend, onDiscard, ownerId, who, tagNames }) {
+const Timeline = memo(function Timeline({ entries, busyKey, onRetry, onReply, onResend, onDiscard, onOpenImage, ownerId, who, tagNames }) {
     const rows = useMemo(() => {
         let last = "";
         return entries.map((e) => { const day = dayLabel(e.createdAt); const head = day !== last; last = day; return { e, day, head }; });
@@ -196,7 +186,7 @@ const Timeline = memo(function Timeline({ entries, busyKey, onRetry, onReply, on
     return rows.map(({ e, day, head }) => (
         <div key={e.clientKey || e.id}>
             {head && <div className="st-day"><span>{day}</span></div>}
-            <Entry e={e} busyKey={busyKey} onRetry={onRetry} onReply={onReply} onResend={onResend} onDiscard={onDiscard} ownerId={ownerId} who={who} tagNames={tagNames} />
+            <Entry e={e} busyKey={busyKey} onRetry={onRetry} onReply={onReply} onResend={onResend} onDiscard={onDiscard} onOpenImage={onOpenImage} ownerId={ownerId} who={who} tagNames={tagNames} />
         </div>
     ));
 });
@@ -432,9 +422,14 @@ function Composer({ token, threadId, say, onSend, onVoice, onQuote, onOutcome, o
             if (file.size > MAX_FILE_BYTES) return say(`${file.name} is larger than 15 MB.`);
             const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
             const preview = /^image\/(jpe?g|png|webp|gif)$/i.test(file.type) ? URL.createObjectURL(file) : null;
+            // a photo's pixel size lets the chat reserve the right shape before the picture loads
+            const dimsP = isImage(file) ? readImageSize(file) : Promise.resolve(null);
             setFiles((p) => [...p, { id, name: file.name, size: file.size, status: "uploading", preview }]);
-            uploadThreadFile(token, threadId, file).then((r) => setFiles((p) => p.map((f) => (f.id !== id ? f
-                : r.success ? { ...f, status: "done", attachment: r.attachment } : { ...f, status: "error", error: r.message }))));
+            uploadThreadFile(token, threadId, file).then(async (r) => {
+                const dims = r.success ? await dimsP : null;
+                setFiles((p) => p.map((f) => (f.id !== id ? f
+                    : r.success ? { ...f, status: "done", attachment: dims ? { ...r.attachment, ...dims } : r.attachment } : { ...f, status: "error", error: r.message })));
+            });
         });
     };
 
@@ -538,6 +533,7 @@ export default function SalesThreadPage() {
     const [remBusy, setRemBusy] = useState(false);
     const [settled, setSettled] = useState(false);   // true once the first jump to the bottom is done
     const [far, setFar] = useState(false);           // scrolled well above the newest entry
+    const [viewer, setViewer] = useState(null);      // { items, start, origin } while the photo viewer is open
 
     const idRef = useRef(threadId);
     const entriesRef = useRef(entries); entriesRef.current = entries;
@@ -585,7 +581,7 @@ export default function SalesThreadPage() {
 
     useEffect(() => {
         if (idRef.current !== threadId) {   // moved to a different thread inside the same component
-            idRef.current = threadId; settledRef.current = false; setSettled(false); setFar(false);
+            idRef.current = threadId; settledRef.current = false; setSettled(false); setFar(false); setViewer(null);
             const c = token ? cacheGet(threadKey(token, threadId)) : null;
             entriesRef.current = c?.entries ?? [];
             setThread(c?.thread ?? null); setEntries(c?.entries ?? []); setHasOlder(!!c?.hasOlder); setState(c ? "ready" : "loading");
@@ -720,6 +716,31 @@ export default function SalesThreadPage() {
         io.observe(el);
         return () => io.disconnect();
     }, [hasOlder, settled, state, entries.length]);
+
+    // ---- photo viewer ----
+    // Gathers every photo of the thread (oldest to newest) so the viewer can swipe through all of them.
+    const whoRef = useRef(who); whoRef.current = who;
+    const meRef = useRef(meId); meRef.current = meId;
+    const openImage = useCallback((path, el) => {
+        const items = [];
+        for (const e of entriesRef.current) {
+            if (e.kind === "system") continue;
+            const mine = !e.authorId || e.authorId === meRef.current;
+            for (const a of e.attachments || []) {
+                if (!isImage(a) || !a.url) continue;
+                items.push({
+                    path: a.path, url: a.url, name: a.name, size: a.size, type: a.type,
+                    createdAt: e.createdAt, body: e.body || "", entryId: e.id,
+                    sender: mine ? "You" : whoRef.current(e.authorId, e.authorName),
+                });
+            }
+        }
+        const start = items.findIndex((x) => x.path === path);
+        if (start < 0) return;
+        const r = el?.getBoundingClientRect?.();
+        setViewer({ items, start, origin: r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null });
+    }, []);
+    const closeViewer = useCallback(() => setViewer(null), []);
 
     // ---- actions ----
     // Save one local entry in the background (queued, so several quick sends stay in order).
@@ -951,7 +972,7 @@ export default function SalesThreadPage() {
                     </div>
                 )}
                 <Timeline entries={entries} busyKey={busyKey} onRetry={retry} onResend={onResend} onDiscard={onDiscard}
-                    onReply={onReply} ownerId={meId} who={who} tagNames={tagNames} />
+                    onReply={onReply} onOpenImage={openImage} ownerId={meId} who={who} tagNames={tagNames} />
             </div>
 
             {/* Sticky dock: the "Latest" button lives inside it, so it always sits just above the composer, whatever its height. */}
@@ -1004,6 +1025,8 @@ export default function SalesThreadPage() {
                         if (!isOwner && !list.some((x) => x.userId === meId)) nav("/sales/enquiries", { replace: true });
                     }} />
             )}
+
+            {viewer && <ImageViewer items={viewer.items} start={viewer.start} origin={viewer.origin} say={say} onClose={closeViewer} />}
         </div>
     );
 }
