@@ -6,11 +6,11 @@
 //
 // LAYOUT (marketplace style):
 //   - Wide page (max 1680px). Left: sticky product card (gallery, facts, Specs, Sell).
-//     Right: ONE seller table (Seller | Min order | Delivery | Price | Action) on lg+,
-//     stacked rows with "Swipe to buy" on mobile.
+//     Right: ONE seller table (Seller | Min order | Price | Action) on lg+,
+//     stacked rows on mobile.
 //   - Sticky toolbar sits under the global Header (--bbm-header-h): count, sort, filters.
 //
-// DATA / BEHAVIOUR (unchanged):
+// DATA / BEHAVIOUR:
 //   - Header search box -> SellerSearchContext filters this list (name / city / state).
 //   - Filters: In stock, Freight included, Delivers to me, In my state, MOQ up to N,
 //     Delivery within N days. While a search/filter is active the page loads every seller
@@ -18,8 +18,11 @@
 //   - GST uses the global switch (useHomeFilters), shared with Home.
 //   - Product info: router state, then sellers response, then GET /catalog/brand-items/:idOrSlug.
 //   - Sort tabs: Min MOQ / Best price / Fastest delivery ("Best price" is client-side).
-//   - Login-gated pricing, mobile slide-to-buy, out-of-stock sinks, NOT DELIVERABLE,
-//     own-listing price/promotion editor, realtime listing:update + reconcile + poll.
+//   - Prices are ALWAYS visible (logged-in or not). Logged-out visitors can see the
+//     Add to cart / Buy now buttons; clicking them opens the login prompt.
+//   - Delivery column is hidden (delivery filter / fastest sort still work).
+//   - Out-of-stock sinks, NOT DELIVERABLE (logged-in only), own-listing price/promotion
+//     editor, realtime listing:update + reconcile + poll.
 //
 // If HomeProductFeed's pricing/seller helpers change, mirror them here.
 
@@ -67,7 +70,8 @@ const MAX_FILTER_LOAD = 600;
 const RECONCILE_DELAY_MS = 800;
 const BELOW_HEADER = "var(--bbm-header-h, 0px)";
 // One grid shared by the table header and every seller row (desktop).
-const ROW_GRID = "lg:grid-cols-[minmax(0,1.5fr)_110px_120px_minmax(170px,1fr)_150px]";
+// Columns: Seller | Min order | Price | Action  (Delivery column is hidden)
+const ROW_GRID = "lg:grid-cols-[minmax(0,1.5fr)_110px_minmax(170px,1fr)_150px]";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure helpers (identical to HomeProductFeed)
@@ -469,45 +473,6 @@ function SellerPriceBlock({ pricing, unit }) {
     );
 }
 
-// Blurred/locked pricing block shown to logged-out visitors, same as the feed.
-function dummyPriceFor(seed) {
-    const str = String(seed || "x");
-    let h = 0;
-    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-    return 199 + (h % 4300);
-}
-function LockedPriceBlock({ seed, unit, onClick }) {
-    const rows = [unit ? { label: unit, value: dummyPriceFor(seed + "u") } : null, { label: "Pack", value: dummyPriceFor(seed + "p") }].filter(Boolean);
-    return (
-        <div
-            role="button"
-            tabIndex={0}
-            onClick={(e) => { e.stopPropagation(); onClick?.(); }}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onClick?.(); } }}
-            aria-label="Login to view price"
-            className="group flex min-w-[112px] cursor-pointer select-none flex-col items-end gap-1.5"
-        >
-            <div className="rounded-md px-2 py-1.5 transition-all duration-150 group-hover:bg-black/[0.018]">
-                <div className="flex flex-col gap-1">
-                    {rows.map((r) => (
-                        <div key={r.label} className="grid items-baseline gap-x-1 leading-none" style={{ gridTemplateColumns: "10px minmax(42px, auto) 38px" }}>
-                            <span className="text-[12px] font-extrabold" style={{ color: C.ink }}>₹</span>
-                            <span className="min-w-0 whitespace-nowrap text-right text-[12px] font-extrabold tabular-nums" style={{ color: C.ink, filter: "blur(4.5px)", opacity: 0.55, userSelect: "none", pointerEvents: "none" }}>
-                                {inr(r.value)}
-                            </span>
-                            <span className="whitespace-nowrap text-[9px] font-semibold tracking-[0.01em]" style={{ color: C.muted }}>/{r.label}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-[4px] text-[10px] font-extrabold leading-none whitespace-nowrap transition-all duration-150 group-hover:-translate-y-[1px]" style={{ color: "#000000", background: "#0000000D", border: "1px solid #00000028" }}>
-                <Lock className="h-2.5 w-2.5" strokeWidth={2.6} />
-                Login to view
-            </span>
-        </div>
-    );
-}
-
 function LoginPromptModal({ open, message, onConfirm, onCancel }) {
     if (!open) return null;
     return (
@@ -529,7 +494,7 @@ function LoginPromptModal({ open, message, onConfirm, onCancel }) {
                 </div>
                 <p className="text-center text-[14.5px] font-extrabold" style={{ color: C.ink }}>Login required</p>
                 <p className="mt-1.5 text-center text-[12.5px] font-medium leading-snug" style={{ color: C.muted }}>
-                    {message || "You need to login to view seller pricing and place an order."}
+                    {message || "You need to login to place an order."}
                 </p>
                 <div className="mt-5 flex gap-2">
                     <button onClick={onCancel} className="flex-1 rounded-xl border py-2.5 text-[12.5px] font-bold" style={{ borderColor: C.hair, color: C.ink }}>Cancel</button>
@@ -541,8 +506,8 @@ function LoginPromptModal({ open, message, onConfirm, onCancel }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Slide to confirm (identical to HomeProductFeed). Used for "Swipe to buy" on
-// mobile and for confirming own-listing price/promotion changes.
+// Slide to confirm (identical to HomeProductFeed). Used for confirming
+// own-listing price/promotion changes (and "Swipe to buy" if re-enabled).
 // ─────────────────────────────────────────────────────────────────────────────
 const SLIDE_KNOB = 40;
 const SLIDE_KNOB_COMPACT = 32;
@@ -1092,7 +1057,6 @@ function SellerTableHeader() {
         <div className={`hidden items-center gap-4 border-b px-4 py-2.5 lg:grid ${ROW_GRID}`} style={{ borderColor: C.hair, background: "#FAFAFB", color: C.muted }}>
             <span className={h}>Seller</span>
             <span className={h}>Min order</span>
-            <span className={h}>Delivery</span>
             <span className={`${h} text-right`}>Price</span>
             <span className={h}>&nbsp;</span>
         </div>
@@ -1104,6 +1068,7 @@ const cartBasisFor = (s) => (Number(s.units_per_master_pack) >= 1 ? "per_master_
 
 // Add to cart at the seller's minimum order quantity (quantity is changed in the cart).
 // Uses the same CartContext + cart API as the Home feed. Once added it shows "In cart" with Remove.
+// Logged-out visitors can see the button; pressing it opens the login prompt.
 function SellerCartButton({ seller: s, token, isLoggedIn, onRequireLogin, onToast }) {
     const { getLine, setLine } = useCart();
     const id = s.submission_id;
@@ -1145,7 +1110,8 @@ function SellerCartButton({ seller: s, token, isLoggedIn, onRequireLogin, onToas
         onToast?.("Removed from cart");
     };
 
-    if (line) {
+    // A logged-out visitor never has a cart line, so only show "In cart" when logged in.
+    if (line && isLoggedIn) {
         return (
             <div className="relative z-10 flex h-10 items-center justify-between gap-2 rounded-lg border px-3 md:w-full" style={{ borderColor: "#22A06B66", background: "#22A06B14" }}>
                 <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13.5px] font-bold" style={{ color: C.greenInk }}>
@@ -1210,7 +1176,7 @@ function SellerRow({
                             {isBest && <Tag Icon={BadgePercent}>Best price</Tag>}
                             {isFastest && <Tag Icon={Zap} tone="ink">Fastest</Tag>}
                             <Fact Icon={Truck} tone={s.freight_included ? C.teal : undefined}>{s.freight_included ? "Freight included" : "Freight extra"}</Fact>
-                            {/* mobile/tablet only: MOQ + delivery live here (separate columns on lg+) */}
+                            {/* mobile/tablet only: MOQ + delivery live here (MOQ is a separate column on lg+, delivery column is hidden) */}
                             <span className="contents lg:hidden">
                                 <Fact Icon={Boxes}>{s.moq ? `MOQ ${s.moq} ${moqUnit}` : "MOQ -"}</Fact>
                                 {!notDeliverable && days != null && <Fact Icon={Clock}>~{days}d</Fact>}
@@ -1230,19 +1196,7 @@ function SellerRow({
                     <p className="text-[12px]" style={{ color: C.muted }}>{moqUnit}</p>
                 </div>
 
-                {/* Delivery (lg+) */}
-                <div className="hidden lg:block">
-                    {!notDeliverable && days != null ? (
-                        <>
-                            <p className="text-[14px] font-bold tabular-nums" style={{ color: C.ink }}>~{days} days</p>
-                            {s.delivery_timeline && <p className="truncate text-[12px]" style={{ color: C.muted }} title={s.delivery_timeline}>{s.delivery_timeline}</p>}
-                        </>
-                    ) : (
-                        <p className="text-[12.5px]" style={{ color: C.muted }}>{notDeliverable ? "-" : "Set Deliver to"}</p>
-                    )}
-                </div>
-
-                {/* Price */}
+                {/* Price (always visible, logged in or not) */}
                 <div className="flex justify-end text-right">
                     {outOfStock ? (
                         <span className="rounded px-2 py-1 text-[11px] font-bold" style={{ background: "#f1f1f1", color: C.muted }}>Out of stock</span>
@@ -1251,8 +1205,6 @@ function SellerRow({
                             <span className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-bold" style={{ background: "#FDECEC", color: "#B3261E" }}><Ban className="h-3 w-3" strokeWidth={2.6} /> Not deliverable</span>
                             <span className="text-[11.5px] leading-snug" style={{ color: C.muted }}>Doesn't ship to {buyerAddress?.city}{buyerAddress?.state ? `, ${buyerAddress.state}` : ""}</span>
                         </div>
-                    ) : !isLoggedIn ? (
-                        <div className="relative z-10"><LockedPriceBlock seed={s.submission_id} unit={s.unit} onClick={onRequireLogin} /></div>
                     ) : isOwn ? (
                         <OwnListingPriceCell seller={s} includeGst={includeGst} token={token} submitting={savingOwn} onApply={onOwnApply} />
                     ) : (
@@ -1260,13 +1212,14 @@ function SellerRow({
                     )}
                 </div>
 
-                {/* Action. md+: Buy now with Add to cart stacked under it. Mobile: slider and Add to cart in one row. */}
+                {/* Action. md+: Add to cart with Buy now stacked. Mobile: side by side.
+                    Shown to logged-out visitors too; pressing either opens the login prompt. */}
                 <div className="col-span-2 lg:col-span-1">
                     {isOwn ? (
                         <button type="button" onClick={(e) => { e.stopPropagation(); onEditOwn(s.submission_id); }} className="relative z-10 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold text-white" style={{ background: C.ink }}>
                             <Pencil className="h-3.5 w-3.5" /> Edit listing
                         </button>
-                    ) : interactive && isLoggedIn ? (
+                    ) : interactive ? (
                         <div className="flex items-stretch gap-2 md:flex-col">
                             {/* <div data-swipe-buy="" className="relative z-10 min-w-0 flex-1 md:hidden" onClick={(e) => e.stopPropagation()}>
                                 <SlideToConfirm compact label="Swipe to buy" busyLabel="Opening…" doneLabel="Opening…" resetKey={`${s.submission_id}:${slideTick}`} onConfirm={onBuy} />
@@ -1628,8 +1581,8 @@ export default function BrandItemSellersPage() {
     const requireLogin = useCallback(
         (message) => setLoginPrompt({
             message: message || (needsOnboarding
-                ? "Finish setting up your account to view seller pricing and place orders."
-                : "You need to login to view seller pricing and place an order."),
+                ? "Finish setting up your account to place orders."
+                : "You need to login to place an order."),
         }),
         [needsOnboarding]
     );
@@ -1861,7 +1814,7 @@ export default function BrandItemSellersPage() {
                                                 slideTick={slideTick}
                                                 onBuy={() => handleBuySeller(s)}
                                                 onToast={(message) => showToast(message, 2200)}
-                                                onRequireLogin={() => requireLogin("Login to view real seller pricing.")}
+                                                onRequireLogin={() => requireLogin("Login to add items to your cart and place an order.")}
                                                 onOwnApply={(payload) => handleOwnPriceSave(s.submission_id, payload)}
                                                 onEditOwn={setEditingSubmissionId}
                                             />
