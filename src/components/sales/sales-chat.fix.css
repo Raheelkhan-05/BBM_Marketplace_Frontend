@@ -1,7 +1,8 @@
-/* Tagged (@mention) messages must wrap like normal text.
-   Loaded after sales-chat.css so these rules win. */
+/* src/components/sales/sales-chat.fix.css
+   Tagged (@mention) messages and reply quotes must wrap like normal text.
+   Loaded after sales-chat.css and sales-chat.extras.css so these rules win. */
 
-/* the message text itself can always shrink and wrap */
+/* ---------- message text ---------- */
 .st-body,
 .sc-bub .st-body {
     min-width: 0;
@@ -33,4 +34,87 @@
 
 .sc-msg>.sc-bub {
     max-width: min(600px, 86%);
+}
+
+/* bubbles never grow wider than their allowed width */
+.st-bub,
+.sc-bub {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- reply quote inside a bubble ("Replied to ... Go to message") ---------- */
+.st-bub .rp-q,
+.sc-bub .rp-q,
+button.rp-q {
+    display: flex !important;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+    white-space: normal !important;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+/* the sender's name: one line, cut with "..." if very long */
+.rp-q>b {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* the quoted text: wraps, shows at most 2 lines, then "..." */
+.rp-q>span {
+    display: -webkit-box !important;
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal !important;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.rp-q>span svg {
+    display: inline-block;
+    vertical-align: -2px;
+    margin-right: 4px;
+}
+
+/* ---------- reply bar above the composer ("Replying to ...") ---------- */
+.rp-bar {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.rp-bar-b {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.rp-bar-b>b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rp-bar-b>span {
+    display: -webkit-box;
+    white-space: normal;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
