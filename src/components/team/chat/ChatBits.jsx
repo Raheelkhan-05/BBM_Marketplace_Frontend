@@ -7,6 +7,7 @@ import { VoicePlayer } from "./VoiceNote.jsx";
 import "../../sales/sales-threads.css";
 import "../../sales/sales-chat.css";
 import "../../sales/sales-chat.extras.css";
+import "../../sales/sales-chat.fix.css";   // keep LAST so it overrides the tag styles
 
 const PALETTE = ["#0d6c79", "#7a3eb1", "#b45309", "#114072", "#12794a", "#c23a0b", "#8a3b6e", "#4d6b00"];
 export const colorFor = (id = "") => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
@@ -23,6 +24,7 @@ export function Avatar({ name, id, size = 28 }) {
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Message text with "@Name" highlighted for everyone in the chat (stronger when it is me).
+// The tag is rendered as plain inline text so the line can wrap normally around it.
 export function BodyText({ body, names = [], meName = "" }) {
     const list = [...new Set(names.filter(Boolean))].sort((a, b) => b.length - a.length);
     if (!list.length) return body;

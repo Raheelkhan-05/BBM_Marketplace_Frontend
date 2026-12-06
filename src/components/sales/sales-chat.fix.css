@@ -1,0 +1,36 @@
+/* Tagged (@mention) messages must wrap like normal text.
+   Loaded after sales-chat.css so these rules win. */
+
+/* the message text itself can always shrink and wrap */
+.st-body,
+.sc-bub .st-body {
+    min-width: 0;
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+/* the tag is plain inline text with a highlight, never a block, flex item or nowrap chip */
+.st-body .sc-tag,
+.sc-bub .sc-tag {
+    display: inline !important;
+    float: none !important;
+    max-width: none !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+/* a flex child can only shrink (and so wrap) if min-width is 0 */
+.sc-msg>.sc-bub,
+.sc-msg>div,
+.st-msg>.st-bub .st-body {
+    min-width: 0;
+}
+
+.sc-msg>.sc-bub {
+    max-width: min(600px, 86%);
+}
