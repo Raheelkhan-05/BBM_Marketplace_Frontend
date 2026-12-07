@@ -93,7 +93,7 @@ function GstToggle({ includeGst, onChange, className = "" }) {
       className={`group inline-flex h-9 cursor-pointer items-center gap-2 rounded-full ${className}`}
     >
       <span
-        className="w-[88px] shrink-0 whitespace-nowrap text-right text-[11.5px] font-bold leading-none tracking-wide"
+        className="w-[88px] shrink-0 whitespace-nowrap text-right text-[12.5px] font-bold leading-none tracking-wide"
       >
         {includeGst ? "With GST" : "Without GST"}
       </span>
