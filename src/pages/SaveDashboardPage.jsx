@@ -21,6 +21,8 @@ import { displayStatus, displayAmount } from "../components/orders/OrderDisplayH
 import { fmtINR } from "../components/credit/tokens.js";
 import { fmtNum } from "../utils/rfqUtils.js";
 import "../components/growSeller/grow-modules.css";
+import EnableAlerts from "../components/promo/EnableAlerts.jsx";
+import PromoPreferences from "../components/promo/PromoPreferences.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"; };
 // Null-safe: a default param only covers `undefined`, so coerce null/other values with `?? ""`.
@@ -463,6 +465,8 @@ export default function SaveDashboardPage() {
                             );
                         })}
                     </section>
+                    <PromoPreferences />
+                    <EnableAlerts />
                 </div>
             </div>
         </div>
