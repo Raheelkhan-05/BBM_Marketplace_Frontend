@@ -37,6 +37,7 @@ import PaymentAppHandoff from "./components/PaymentAppHandoff.jsx";
 import ImpersonationBanner from "./components/ImpersonationBanner.jsx";
 
 import GrowAdsPage from "./pages/GrowAdsPage.jsx";
+import PromoPreferences from "./components/promo/PromoPreferences.jsx";
 
 // Every page below is now its own JS chunk instead of one bundle that
 // includes admin/seller/chat/catalog-review code on a first-time
@@ -244,6 +245,7 @@ function App() {
 
                   <Route path="/buy" element={<SaveLayout />}>
                     <Route index element={<SaveEntry />} />
+                    <Route path="settings" element={<div className="mx-auto max-w-md p-4"><PromoPreferences /></div>} />
                     <Route path="dashboard" element={<SaveDashboardPage />} />
                     <Route path="rfq" element={<SaveHomePage />} />
                     <Route path="orders" element={<SaveOrdersPage />} />

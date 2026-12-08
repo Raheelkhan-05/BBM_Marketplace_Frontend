@@ -6,7 +6,6 @@ Disallow: /login
 Disallow: /cart
 Disallow: /orders
 Disallow: /chat
-Disallow: /seller/
 Disallow: /payment/
 Disallow: /p/
 Disallow: /account

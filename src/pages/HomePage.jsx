@@ -15,6 +15,7 @@ import ShopHeader from "../components/home/ShopHeader.jsx";
 import { SmoothScrollProvider } from "../providers/SmoothScrollProvider";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useHomeFilters } from "../context/HomeFiltersContext.jsx";
+import { noteInterest } from "../utils/promoClient.js";
 import useCategoryTree from "../hooks/useCategoryTree.js";
 
 const FONT_BODY = "'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Public Sans', Roboto, sans-serif";
@@ -50,6 +51,7 @@ export default function HomePage() {
     useEffect(() => registerFeed(), [registerFeed]);
     useEffect(() => { if (!shopSlug) setShopName(null); }, [shopSlug, setShopName]);
     useEffect(() => () => setShopName(null), [setShopName]);
+    useEffect(() => { if (activeCategory?.name) noteInterest(activeCategory.name); }, [activeCategory?.id]);
 
     const clearShop = () => {
         if (shopParam) { navigate("/home"); return; }

@@ -1,0 +1,158 @@
+/* Owned-channel brief screens. Built on the --ad-* tokens. Imported by ExtChannelBrief.jsx. */
+.ex-count {
+    display: block;
+    margin-top: 2px;
+    text-align: right;
+    font-size: .74rem;
+    color: var(--ad-mute);
+}
+
+.ex-cap {
+    text-transform: capitalize;
+}
+
+.ex-reach {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+}
+
+.ex-reach li {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--ad-soft);
+}
+
+.ex-reach b {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.ex-reach span {
+    font-size: .76rem;
+    font-weight: 700;
+    color: var(--ad-mute);
+}
+
+.ex-notif {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    max-width: 380px;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: #F1F3F4;
+}
+
+.ex-notif-ico {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--ad-pri);
+    color: #fff;
+}
+
+.ex-notif b {
+    display: block;
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+.ex-notif p {
+    margin: 2px 0;
+    font-size: .84rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.ex-notif small {
+    color: var(--ad-mute);
+    font-size: .72rem;
+}
+
+.ex-listinfo {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+}
+
+.ex-listinfo li {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--ad-soft);
+}
+
+.ex-listinfo b {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.ex-listinfo span {
+    font-size: .74rem;
+    font-weight: 700;
+    color: var(--ad-mute);
+}
+
+.ex-listinfo li.good {
+    background: var(--ad-good-bg);
+}
+
+.ex-listinfo li.good b {
+    color: var(--ad-good);
+}
+
+.ex-issues {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.ex-issues button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    text-align: left;
+    border: 1.5px solid var(--ad-hair);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--ad-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ex-issues button[aria-checked="true"] {
+    border-color: var(--ad-pri);
+    background: var(--ad-tint);
+}
+
+.ex-issues button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.ex-issues small {
+    color: var(--ad-mute);
+}
+
+.ex-brief input[type="text"],
+.ex-brief input[type="tel"],
+.ex-brief textarea {
+    width: 100%;
+}

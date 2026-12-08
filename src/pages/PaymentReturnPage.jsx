@@ -10,6 +10,9 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
     Loader2, CheckCircle2, XCircle, Clock, AlertTriangle, RotateCcw, Copy, Check, ShieldCheck,
 } from "lucide-react";
+import { askForPush } from "../components/promo/PushPrompt.jsx";
+import PushPromptHost from "../components/promo/PushPrompt.jsx";
+import { BuyerAddressProvider, useBuyerAddress } from "../context/BuyerAddressContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import {
@@ -86,6 +89,11 @@ function Row({ label, children }) {
             <span className="min-w-0 truncate text-right text-[13.5px] font-bold" style={{ color: INK }}>{children}</span>
         </div>
     );
+}
+
+function PromoHost() {
+    const { selectedAddress } = useBuyerAddress();
+    return <PushPromptHost city={selectedAddress?.city} state={selectedAddress?.state} />;
 }
 
 /* -------------------------------------------------------------------- page */
@@ -197,6 +205,7 @@ export default function PaymentReturnPage() {
             purpose: payment.purpose,
             amount: Number(payment.amount) || 0,
         });
+        if (payment.status === "success" && payment.purpose !== "wallet_topup") askForPush("order_placed");
     }, [payment, ref]);
 
     const retry = async () => {
@@ -397,6 +406,7 @@ export default function PaymentReturnPage() {
                     Payments are processed securely by JioPay. We never see or store your card or bank details.
                 </p>
             </main>
+            <BuyerAddressProvider><PromoHost /></BuyerAddressProvider>
         </div>
     );
 }

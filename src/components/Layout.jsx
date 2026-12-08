@@ -19,11 +19,19 @@ import { useLightboxVisibility } from "../context/LightboxVisibilityContext.jsx"
 import OrderNotificationToast from "./OrderNotificationToast.jsx";
 import ChatNotificationToast from "./ChatNotificationToast.jsx";
 import CreditNotificationToast from "./CreditNotificationToast.jsx";
+import PushPromptHost from "./promo/PushPrompt.jsx";
+import { useBuyerAddress } from "../context/BuyerAddressContext.jsx";
 import TransportResolutionBanner from "./TransportResolutionBanner.jsx";
 import GlobalBuyNowLauncher from "./GlobalBuyNowLauncher.jsx";
 import HelpBulb from "./HelpBulb.jsx";
 
 export { useLightboxVisibility };
+
+
+function PromoHost() {
+  const { selectedAddress } = useBuyerAddress();
+  return <PushPromptHost city={selectedAddress?.city} state={selectedAddress?.state} />;
+}
 
 export default function Layout() {
   const { pathname } = useLocation();
@@ -68,6 +76,7 @@ export default function Layout() {
             <ChatNotificationToast />
             <TransportResolutionBanner />
             <GlobalBuyNowLauncher />
+            <PromoHost />
           </div>
         </OrderResumeProvider>
       </SellerSearchProvider>

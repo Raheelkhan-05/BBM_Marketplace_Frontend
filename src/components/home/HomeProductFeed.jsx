@@ -156,6 +156,8 @@ import { toBuyerSellerPayload } from "../../utils/buyerSellerPayload";
 import ActiveViewStrip from "./ActiveViewStrip.jsx";
 import { GroupBannerCard } from "./GroupBannerCarousel.jsx";
 import GroupBannerBlock from "./GroupBannerBlock.jsx";
+import { askForPush } from "../promo/PushPrompt.jsx";
+import { noteInterest } from "../../utils/promoClient.js";
 import useHomeBannerPlan from "../../hooks/useHomeBannerPlan";
 import HomeAdsTop from "./HomeAdsTop.jsx";
 import AdBannerBlock from "./AdBannerBlock.jsx";
@@ -3569,6 +3571,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         }
         track("seller_list_opened", { source: shopSlug ? "store_view" : "home_feed", product_id: String(item.id) });
         setOpenItemId(item.id);
+        noteInterest(item.category_name);
         loadSellersFor(item.id);
     }, [openItemId, closeDropdown, loadSellersFor, shopSlug]);
 
@@ -4115,6 +4118,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
 
     const openGroup = (groupItem) => {
         dismissHint();
+        noteInterest(groupItem.category_name);
         track("product_group_opened", {
             group_id: String(groupItem.group_id || groupItem.generic_product_id || groupItem.id),
             variant_count: Number(groupItem.variant_count) || 0,
@@ -4193,6 +4197,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         const willFollow = toggleFollow(item.id);
         if (willFollow === null) return;
         track("product_pinned", { pinned: !!willFollow });
+        if (willFollow) askForPush("saved_product");
         if (!willFollow && pinnedOnly && String(openItemId) === String(item.id)) closeDropdown();
         setUnpinnedIds((prev) => {
             const n = new Set(prev);

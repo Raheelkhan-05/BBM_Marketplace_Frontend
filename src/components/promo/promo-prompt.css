@@ -1,0 +1,108 @@
+.pp-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    padding: 0 12px;
+    pointer-events: none;
+}
+
+.pp-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: start;
+    width: 100%;
+    max-width: 440px;
+    padding: 16px;
+    border: 1px solid rgba(20, 27, 34, .1);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 16px 40px -14px rgba(8, 34, 43, .45);
+    pointer-events: auto;
+}
+
+.pp-ico {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #E6F3F5;
+    color: #0B5563;
+}
+
+.pp-body b {
+    display: block;
+    font-size: .95rem;
+    padding-right: 22px;
+}
+
+.pp-body p {
+    margin: 2px 0 4px;
+    font-size: .86rem;
+    line-height: 1.45;
+    color: #34414A;
+}
+
+.pp-body small {
+    font-size: .75rem;
+    color: #5B6672;
+}
+
+.pp-x {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    color: #5B6672;
+}
+
+.pp-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.pp-btn {
+    min-height: 40px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: #0B5563;
+    color: #fff;
+    font: inherit;
+    font-weight: 800;
+    font-size: .88rem;
+    cursor: pointer;
+}
+
+.pp-btn.ghost {
+    background: #fff;
+    color: #141B22;
+    border-color: rgba(20, 27, 34, .12);
+}
+
+.pp-btn:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+.pp-btn:focus-visible,
+.pp-x:focus-visible {
+    outline: 2px solid #0B7285;
+    outline-offset: 2px;
+}

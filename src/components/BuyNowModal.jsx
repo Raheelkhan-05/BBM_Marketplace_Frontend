@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
+import { askForPush } from "./promo/PushPrompt.jsx";
 import { BuyerAddressProvider, useBuyerAddress } from "../context/BuyerAddressContext.jsx";
 import {
     fetchCheckoutStatus, fetchOrderQuote,
@@ -455,6 +456,7 @@ function BuyNowModalInner({ seller, product, onClose, resumeIntent: resumeIntent
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [done, setDone] = useState(null);
+    useEffect(() => { if (done) askForPush("order_placed"); }, [done]);
     const [toast, setToast] = useState(null);
     const [addedToCart, setAddedToCart] = useState(false);
     const [lightboxSrc, setLightboxSrc] = useState(null);
@@ -867,6 +869,7 @@ function BuyNowModalInner({ seller, product, onClose, resumeIntent: resumeIntent
         }
         if (res.orderStatus === "awaiting_payment") await beginPayment(res.orderId, res.orderNumber);
         else setDone(res);
+        askForPush("order_placed");
     };
 
     // Kept for the (currently hidden) "Edit order" button on the pending-payment panel.

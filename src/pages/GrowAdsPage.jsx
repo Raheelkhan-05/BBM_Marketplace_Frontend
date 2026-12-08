@@ -1,6 +1,9 @@
 // src/pages/GrowAdsPage.jsx — route: /sell/ads  (seller "Promote" screen in the GROW shell)
 //
-// Flow: pick a spot (grouped: Product promotion / Digital marketing banners) -> Date and time -> Picture or Product -> Pay.
+// Tabs:  Book a spot (Home page placements)  |  Grow beyond BBM (external marketing services)  |  My ads
+//   My ads has two lists: "On BBM Home" (slot bookings) and "Outside BBM" (external campaigns).
+//
+// Home spots flow: pick a spot (grouped: Product promotion / Digital marketing banners) -> Date and time -> Picture or Product -> Pay.
 // Money safety (unchanged):
 //   * nothing is charged until the seller ticks the consent box and presses Pay;
 //   * the exact total the seller saw is sent with the booking; if the price moved the server refuses (409)
@@ -8,6 +11,8 @@
 //   * a retry of the same request re-uses one idempotency key, so a flaky network can never double-charge;
 //   * short credits -> /sell/wallet?amount=<shortfall>&returnTo=/sell/ads?resume=1, and after a verified
 //     top-up PaymentReturnPage sends the seller back here with the selection restored.
+//     (External services use ?resume=ext the same way.)
+// Deep links (notifications): /sell/ads?tab=external&order=<id> opens that external order, /sell/ads?tab=grow opens the services.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -17,6 +22,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { useGrowSeller } from "../context/GrowSellerContext.js";
 import { fetchPlacements, fetchQuote, postBooking, fetchMyBookings } from "../utils/adsApi.js";
+import { fetchExtOrders } from "../utils/extApi.js";
 import SlotPicker from "../components/growSeller/ads/SlotPicker.jsx";
 import CreativeStep from "../components/growSeller/ads/CreativeStep.jsx";
 import ReviewStep from "../components/growSeller/ads/ReviewStep.jsx";
@@ -28,6 +34,9 @@ import {
 } from "../components/growSeller/ads/adsHelpers.js";
 import "../components/growSeller/ads/grow-ads.css";
 import "../components/growSeller/ads/grow-ads-promote.css";
+import "../components/growSeller/ads/ext/grow-ads-ext.css";
+import ExtGrow from "../components/growSeller/ads/ext/ExtGrow.jsx";
+import ExtOrders from "../components/growSeller/ads/ext/ExtOrders.jsx";
 
 const stepsFor = (p) => [
     ["slot", "Date and time", CalendarDays],
@@ -44,7 +53,8 @@ export default function GrowAdsPage() {
     // Shown on the ad itself ("Ad · <shop>"). Falls back to a neutral label if the profile has neither field.
     const shopName = profile?.shop_name || profile?.display_name || "Your shop";
 
-    const [tab, setTab] = useState("book"); // book | mine
+    const [tab, setTab] = useState("book"); // book | grow | mine
+    const [mineSub, setMineSub] = useState("home"); // home | ext
     const [pl, setPl] = useState({ loading: true, list: [], gstPercent: 18, error: null });
     const [flow, setFlow] = useState(null);  // { placementKey, start, hours, bid, creative, step }
     const [saved, setSaved] = useState(() => readDraft());
@@ -57,6 +67,13 @@ export default function GrowAdsPage() {
     const [busy, setBusy] = useState(false);
     const [bookErr, setBookErr] = useState(null);
     const [mine, setMine] = useState({ loading: false, list: [], error: null });
+
+    // external services
+    const [extResume, setExtResume] = useState(false);
+    const [extFlowing, setExtFlowing] = useState(false);
+    const [pendingRenew, setPendingRenew] = useState(null);
+    const [openOrder, setOpenOrder] = useState(null);
+    const [extAttn, setExtAttn] = useState(0); // external orders waiting for the seller's approval
 
     const placement = useMemo(() => pl.list.find((p) => p.key === flow?.placementKey) || null, [pl.list, flow?.placementKey]);
 
@@ -72,7 +89,7 @@ export default function GrowAdsPage() {
         return () => ac.abort();
     }, [token]);
 
-    /* ---------------- resume after the wallet top-up ---------------- */
+    /* ---------------- resume after the wallet top-up (Home spots) ---------------- */
     useEffect(() => {
         if (pl.loading || sp.get("resume") !== "1") return;
         const d = readDraft();
@@ -86,6 +103,30 @@ export default function GrowAdsPage() {
         setTab("book");
         say?.(stillFuture ? "Welcome back. Your booking is ready to confirm." : "That start time has passed. Please pick a new time.");
     }, [pl.loading, pl.list, sp, setSp, say]);
+
+    /* ---------------- resume after the wallet top-up (external services) + deep links ---------------- */
+    useEffect(() => {
+        if (sp.get("resume") === "ext") {
+            setTab("grow"); setExtResume(true); setSp({}, { replace: true });
+            return;
+        }
+        const t = sp.get("tab"), o = sp.get("order");
+        if (t || o) {
+            if (t === "grow") setTab("grow");
+            else if (t === "external" || o) { setTab("mine"); setMineSub("ext"); if (o) setOpenOrder(o); }
+            setSp({}, { replace: true });
+        }
+    }, [sp, setSp]);
+
+    // How many external orders wait for the seller's approval (red dot on the tab).
+    useEffect(() => {
+        if (!token) return undefined;
+        const ac = new AbortController();
+        fetchExtOrders(token, ac.signal).then((res) => {
+            if (!res.aborted && res.success) setExtAttn((res.orders || []).filter((o) => o.status === "awaiting_approval").length);
+        });
+        return () => ac.abort();
+    }, [token]);
 
     // Keep the draft fresh so a wallet round trip (or an accidental reload) never loses the selection.
     useEffect(() => { if (flow) writeDraft(flow); }, [flow]);
@@ -113,7 +154,7 @@ export default function GrowAdsPage() {
     // A new start time means the "slot taken" style message is no longer relevant.
     useEffect(() => { if (flow?.start) setBookErr(null); }, [flow?.start]);
 
-    /* ---------------- my ads ---------------- */
+    /* ---------------- my ads (Home spots) ---------------- */
     const loadMine = useCallback(async () => {
         setMine((m) => ({ ...m, loading: true, error: null }));
         const res = await fetchMyBookings(token);
@@ -147,6 +188,9 @@ export default function GrowAdsPage() {
     const leaveFlow = () => { setFlow(null); setQuote({ loading: false, data: null, error: null }); toTop(); };
     const goStep = (step) => { setBookErr(null); patch({ step }); toTop(); };
     const goTopUp = (shortfall) => { if (flow) writeDraft({ ...flow, step: "review" }); nav(topUpPath(shortfall)); };
+
+    const openExtOrder = useCallback((id) => { setMineSub("ext"); setOpenOrder(id); setTab("mine"); toTop(); }, []);
+    const renewExt = useCallback((order) => { setPendingRenew(order); setTab("grow"); toTop(); }, []);
 
     const slotOk = !!flow?.start && quote.data?.bookable === true;
     const creativeOk = creativeReady(placement, flow?.creative);
@@ -214,7 +258,7 @@ export default function GrowAdsPage() {
                     <p>{lab.name}: from <b>{fmtDateTime(b.start)}</b> to <b>{fmtDateTime(b.end)}</b> (India time).</p>
                     <p>{money(b.amount)} was taken from your credits{b.balance_after != null ? `. Balance now: ${money(b.balance_after)}` : ""}.</p>
                     <div className="ad-actions">
-                        <button type="button" className="ad-btn primary" onClick={() => { setDone(null); setTab("mine"); }}>See my ads</button>
+                        <button type="button" className="ad-btn primary" onClick={() => { setDone(null); setMineSub("home"); setTab("mine"); }}>See my ads</button>
                         <button type="button" className="ad-btn ghost" onClick={() => setDone(null)}>Book another</button>
                     </div>
                 </section>
@@ -294,15 +338,23 @@ export default function GrowAdsPage() {
         );
     }
 
-    /* ---------------- home: spots (grouped) + my ads ---------------- */
+    /* ---------------- home: tabs ---------------- */
+    const hideChrome = tab === "grow" && extFlowing; // an external order flow takes over the screen
     return (
         <div className="v ad-page">
-            <div className="hh"><h1>Promote</h1><div className="live"><i />Show your shop and products to more buyers on the BBM Home page</div></div>
+            {!hideChrome && (
+                <>
+                    <div className="hh"><h1>Promote</h1><div className="live"><i />Get your shop and products in front of more buyers, on BBM and beyond</div></div>
 
-            <div className="ad-tabs" role="tablist" aria-label="Promote sections">
-                <button type="button" role="tab" aria-selected={tab === "book"} className={tab === "book" ? "on" : ""} onClick={() => setTab("book")}>Book a spot</button>
-                <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>My ads</button>
-            </div>
+                    <div className="ad-tabs" role="tablist" aria-label="Promote sections">
+                        <button type="button" role="tab" aria-selected={tab === "book"} className={tab === "book" ? "on" : ""} onClick={() => setTab("book")}>Book a spot</button>
+                        <button type="button" role="tab" aria-selected={tab === "grow"} className={tab === "grow" ? "on" : ""} onClick={() => setTab("grow")}>Grow beyond BBM</button>
+                        <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>
+                            My ads{extAttn > 0 && <i className="ex-dot" aria-label={`${extAttn} waiting for your approval`} />}
+                        </button>
+                    </div>
+                </>
+            )}
 
             {tab === "book" && (
                 <>
@@ -352,32 +404,55 @@ export default function GrowAdsPage() {
                 </>
             )}
 
+            {tab === "grow" && (
+                <ExtGrow
+                    resume={extResume} onResumeDone={() => setExtResume(false)}
+                    renew={pendingRenew} onRenewHandled={() => setPendingRenew(null)}
+                    onOpenOrder={openExtOrder} onFlowChange={setExtFlowing} />
+            )}
+
             {tab === "mine" && (
-                <section aria-live="polite">
-                    {mine.loading && <div className="ad-plgrid"><span className="ad-sk tall" /><span className="ad-sk tall" /></div>}
-                    {mine.error && <p className="ad-err" role="alert">{mine.error} <button type="button" className="ad-link" onClick={loadMine}>Try again</button></p>}
-                    {!mine.loading && !mine.error && !mine.list.length && <p className="ad-mute">You have not booked any ads yet.</p>}
-                    <ul className="ad-mine">
-                        {mine.list.map((b) => {
-                            const st = bookingState(b);
-                            const img = b.creative?.images?.wide || Object.values(b.creative?.images || {})[0];
-                            return (
-                                <li key={b.id} className="ad-card">
-                                    {img ? <img src={img} alt="" loading="lazy" /> : <span className="ad-ph"><Package size={20} aria-hidden="true" /></span>}
-                                    <div>
-                                        <b>{b.placement?.name || "Ad"}</b>
-                                        <small>{fmtDateTime(b.starts_at)} to {fmtDateTime(b.ends_at)} (India time)</small>
-                                        <small>{money(b.amount)} with GST</small>
-                                        {b.status === "removed" && (
-                                            <small className="ad-bad">Reason: {b.removed_reason}. {Number(b.refund_amount) > 0 ? `${money(b.refund_amount)} was returned to your credits.` : "No money was returned."}</small>
-                                        )}
-                                    </div>
-                                    <span className={`ad-pill s-${st.key}`}>{st.label}</span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
+                <>
+                    <div className="ex-seg" role="tablist" aria-label="Which ads">
+                        <button type="button" role="tab" aria-selected={mineSub === "home"} onClick={() => setMineSub("home")}>On BBM Home</button>
+                        <button type="button" role="tab" aria-selected={mineSub === "ext"} onClick={() => setMineSub("ext")}>
+                            Outside BBM{extAttn > 0 && <i className="ex-dot" aria-label={`${extAttn} waiting for your approval`} />}
+                        </button>
+                    </div>
+
+                    {mineSub === "ext" && (
+                        <ExtOrders openId={openOrder} onOpenHandled={() => setOpenOrder(null)}
+                            onRenew={renewExt} onGoGrow={() => setTab("grow")} onCount={setExtAttn} />
+                    )}
+
+                    {mineSub === "home" && (
+                        <section aria-live="polite">
+                            {mine.loading && <div className="ad-plgrid"><span className="ad-sk tall" /><span className="ad-sk tall" /></div>}
+                            {mine.error && <p className="ad-err" role="alert">{mine.error} <button type="button" className="ad-link" onClick={loadMine}>Try again</button></p>}
+                            {!mine.loading && !mine.error && !mine.list.length && <p className="ad-mute">You have not booked any ads yet.</p>}
+                            <ul className="ad-mine">
+                                {mine.list.map((b) => {
+                                    const st = bookingState(b);
+                                    const img = b.creative?.images?.wide || Object.values(b.creative?.images || {})[0];
+                                    return (
+                                        <li key={b.id} className="ad-card">
+                                            {img ? <img src={img} alt="" loading="lazy" /> : <span className="ad-ph"><Package size={20} aria-hidden="true" /></span>}
+                                            <div>
+                                                <b>{b.placement?.name || "Ad"}</b>
+                                                <small>{fmtDateTime(b.starts_at)} to {fmtDateTime(b.ends_at)} (India time)</small>
+                                                <small>{money(b.amount)} with GST</small>
+                                                {b.status === "removed" && (
+                                                    <small className="ad-bad">Reason: {b.removed_reason}. {Number(b.refund_amount) > 0 ? `${money(b.refund_amount)} was returned to your credits.` : "No money was returned."}</small>
+                                                )}
+                                            </div>
+                                            <span className={`ad-pill s-${st.key}`}>{st.label}</span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </section>
+                    )}
+                </>
             )}
         </div>
     );
