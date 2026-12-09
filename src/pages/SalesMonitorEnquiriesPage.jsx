@@ -18,7 +18,7 @@ import "../components/sales/sales-chat.css";
 import "../components/sales/sales-heat.css";
 import "../components/team/monitor/monitor-lists.css";
 
-const TABS = [["", "All", "all"], ["open", "Open", "open"], ["reminder", "Reminders", "reminder"], ["cold", "Cold calls", "cold"], ["won", "Won", "won"], ["lost", "Lost", "lost"]];
+const TABS = [["", "All", "all"], ["unread", "Unread", "unread"], ["open", "Open", "open"], ["reminder", "Reminders", "reminder"], ["cold", "Cold calls", "cold"], ["won", "Won", "won"], ["lost", "Lost", "lost"]];
 const kindOf = (t) => (t.status !== "closed" ? "open" : t.outcome === "won" ? "won" : t.outcome === "lost" ? "lost" : "closed");
 
 const Row = memo(function Row({ t, from }) {
@@ -27,14 +27,23 @@ const Row = memo(function Row({ t, from }) {
     const hasProduct = t.hasProduct !== false;
     const cold = t.kind === "cold_call";
     const differs = !!t.lastUpdatedByName && (t.lastUpdatedById ? t.lastUpdatedById !== t.createdById : t.lastUpdatedByName !== t.createdByName);
+    const unread = t.unread > 0 ? t.unread : 0;
+    const mentions = unread > 0 ? t.mentions || 0 : 0;
+
 
     return (
         <li>
-            <Link to={`/sales/monitor/enquiries/${t.id}`} state={{ from }} className={`st-row${kind === "open" ? "" : " closed"}`}>
+            <Link to={`/sales/monitor/enquiries/${t.id}`} state={{ from }} className={`st-row${kind === "open" ? "" : " closed"}${unread ? " unread" : ""}`}>
                 <span className="st-row-m">
                     <span className="st-row-1">
                         <b>{t.displayName}</b>
-                        <time dateTime={t.lastActivityAt}>{listTime(t.lastActivityAt)}</time>
+                        {unread > 0 && (
+                            <span className="st-unread-g">
+                                {mentions > 0 && <span className="st-unread tag" title="You were tagged" aria-label="You were tagged">@</span>}
+                                <span className="st-unread" aria-label={`${unread} unread message${unread === 1 ? "" : "s"}`}>{unread > 99 ? "99+" : unread}</span>
+                            </span>
+                        )}
+                        <time dateTime={t.lastMessageAt || t.lastActivityAt}>{listTime(t.lastMessageAt || t.lastActivityAt)}</time>
                     </span>
                     <span className="st-row-2">
                         {hasProduct ? `${t.productName} · ${qty(t.quantity)} ${t.unit}` : <span className="st-noprod-t">No product yet</span>}
@@ -43,7 +52,7 @@ const Row = memo(function Row({ t, from }) {
                         <span>{cold ? "Logged by" : "Created by"} <b>{t.createdByName || "Unknown"}</b></span>
                         {differs && <span className="upd">Updated by <b>{t.lastUpdatedByName}</b></span>}
                     </span>
-                    {t.lastPreview && <span className="st-row-4">{t.lastPreview}</span>}
+                    {t.lastPreview && <span className="st-row-4" style={unread ? { fontWeight: 700, color: "var(--ml-ink)" } : undefined}>{t.lastPreview}</span>}
                     <span className="st-row-3">
                         <small>{cold ? "Logged" : "Posted"} {dateTime(t.createdAt)}</small>
                         <span className="st-badges">
@@ -83,7 +92,7 @@ export default function SalesMonitorEnquiriesPage() {
 
             <div className="st-tabs" role="group" aria-label="Filter enquiries">
                 {TABS.map(([v, l, ck]) => (
-                    <button key={ck} type="button" className={`st-tab ${ck}`} aria-pressed={f.status === v} onClick={() => f.setStatus(v)}>
+                    <button key={ck} type="button" className={`st-tab ${ck}${ck === "unread" && (list.counts[ck] ?? 0) > 0 ? " has" : ""}`} aria-pressed={f.status === v} onClick={() => f.setStatus(v)}>
                         {l}<span className="n">{list.counts[ck] ?? 0}</span>
                     </button>
                 ))}

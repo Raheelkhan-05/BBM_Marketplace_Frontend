@@ -66,7 +66,7 @@ const ThreadRow = memo(function ThreadRow({ t, onWarm, onHeat }) {
                                 <span className="st-unread" aria-label={`${unread} unread message${unread === 1 ? "" : "s"}`}>{unread > 99 ? "99+" : unread}</span>
                             </span>
                         )}
-                        <time dateTime={t.lastActivityAt}>{listTime(t.lastActivityAt)}</time>
+                        <time dateTime={t.lastMessageAt || t.lastActivityAt}>{listTime(t.lastMessageAt || t.lastActivityAt)}</time>
                     </span>
                     <span className={`ct-loc${t.city ? "" : " none"}`} title={t.city ? `City: ${t.city}` : "No city added yet"}>
                         <MapPin size={12} aria-hidden="true" />{t.city || "City not set"}
@@ -74,7 +74,7 @@ const ThreadRow = memo(function ThreadRow({ t, onWarm, onHeat }) {
                     <span className="st-row-2">
                         {hasProduct ? `${t.productName} · ${qty(t.quantity)} ${t.unit}` : <span className="st-noprod-t">No product yet</span>}
                     </span>
-                    {t.lastPreview && <span className="st-row-4">{t.lastPreview}</span>}
+                    {t.lastPreview && <span className="st-row-4" style={unread ? { fontWeight: 700, color: "var(--st-ink, #0a2730)" } : undefined}>{t.lastPreview}</span>}
                     <span className="st-row-3">
                         <small>{cold ? "Logged" : "Posted"} {dateTime(t.createdAt)}</small>
                         <span className="st-badges">
@@ -102,7 +102,7 @@ const ThreadRow = memo(function ThreadRow({ t, onWarm, onHeat }) {
                 </span>
             </Link>
             <HeatStrip id={t.id} value={t.heat || null} onPick={onHeat} />
-        </li>
+        </li >
     );
 });
 
@@ -123,6 +123,7 @@ export default function SalesEnquiriesPage() {
     const [total, setTotal] = useState(0);
     const [counts, setCounts] = useState(EMPTY_COUNTS);
     const [heatCounts, setHeatCounts] = useState(EMPTY_HEAT);
+    const [unreadMsgs, setUnreadMsgs] = useState(0);
     const [hasMore, setHasMore] = useState(false);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -169,6 +170,7 @@ export default function SalesEnquiriesPage() {
                 setItems(c.items); setTotal(c.total); setHasMore(c.hasMore);
                 if (c.counts) setCounts({ ...EMPTY_COUNTS, ...c.counts });
                 if (c.heatCounts) setHeatCounts({ ...EMPTY_HEAT, ...c.heatCounts });
+                if (typeof c.unreadMessages === "number") setUnreadMsgs(c.unreadMessages);
                 setError(""); setLoading(false);
                 itemsRef.current = c.items; have = c.items.length; silent = true;
             }
@@ -186,10 +188,12 @@ export default function SalesEnquiriesPage() {
             setTotal(res.total ?? 0); setHasMore(!!res.hasMore);
             if (res.counts) setCounts({ ...EMPTY_COUNTS, ...res.counts });
             if (res.heatCounts) setHeatCounts({ ...EMPTY_HEAT, ...res.heatCounts });
+            if (typeof res.unreadMessages === "number") setUnreadMsgs(res.unreadMessages);
             setError("");
             const old = cacheGet(key);
             cacheSet(key, {
                 items: next, total: res.total ?? 0, hasMore: !!res.hasMore,
+                unreadMessages: res.unreadMessages ?? old?.unreadMessages ?? 0,
                 counts: res.counts || old?.counts || null, heatCounts: res.heatCounts || old?.heatCounts || null,
             });
         } catch (e) {
@@ -324,7 +328,12 @@ export default function SalesEnquiriesPage() {
 
             <SalesCityFilter value={cities} onChange={setCities} options={cityOpts.list} noneCount={cityOpts.none} />
 
-            {!loading && !error && <p className="gd-note">{total} enquir{total === 1 ? "y" : "ies"}{cityNote}</p>}
+            {!loading && !error && (
+                <p className="gd-note">
+                    {total} enquir{total === 1 ? "y" : "ies"}{cityNote}
+                    {unreadMsgs > 0 && <> · <b>{unreadMsgs > 99 ? "99+" : unreadMsgs} unread message{unreadMsgs === 1 ? "" : "s"}</b> in {counts.unread} enquir{counts.unread === 1 ? "y" : "ies"}</>}
+                </p>
+            )}
 
             {loading && items.length === 0 ? (
                 <div className="st-list">{[0, 1, 2, 3].map((i) => <div key={i} className="st-sk tall" />)}</div>
