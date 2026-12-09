@@ -49,7 +49,7 @@
 
 .gs-hd-in {
     height: 100%;
-    max-width: 1180px;
+    max-width: 1270px;
     margin: 0 auto;
     padding: 0 16px;
     display: flex;
@@ -246,7 +246,7 @@
 }
 
 .gs-main {
-    max-width: 1180px;
+    max-width: 1260px;
     margin: 0 auto;
     padding: 0 16px 8px;
 }

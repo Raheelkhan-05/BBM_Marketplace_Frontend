@@ -8,18 +8,20 @@
 // no matter how many tabs or chats they opened on the way. Tabs use `replace`, so they never pile up in history.
 import { lazy, useCallback, useRef } from "react";
 import { NavLink, Outlet, Route, Routes, useNavigate } from "react-router-dom";
-import { Activity, ArrowLeft, ClipboardList, Package } from "lucide-react";
+import { Activity, ArrowLeft, ClipboardList, Package, Users } from "lucide-react";
 import "../components/team/monitor/monitor-lists.css";
 
 const SalesMonitorPage = lazy(() => import("./SalesMonitorPage.jsx"));
 const SalesMonitorEnquiriesPage = lazy(() => import("./SalesMonitorEnquiriesPage.jsx"));
 const SalesMonitorOrdersPage = lazy(() => import("./SalesMonitorOrdersPage.jsx"));
 const SalesMonitorThreadPage = lazy(() => import("./SalesMonitorThreadPage.jsx"));
+const SalesMonitorTeamPage = lazy(() => import("./SalesMonitorTeamPage.jsx"));
 
 const TABS = [
     ["/sales/monitor", "Activity", Activity, true],
     ["/sales/monitor/enquiries", "Enquiries", ClipboardList, false],
     ["/sales/monitor/orders", "Orders", Package, false],
+    ["/sales/monitor/team", "Team", Users, false],
 ];
 
 // position of the current page in the browser history (react-router keeps it in history.state.idx)
@@ -62,6 +64,7 @@ export default function SalesMonitorRoutes() {
                 <Route index element={<SalesMonitorPage />} />
                 <Route path="enquiries" element={<SalesMonitorEnquiriesPage />} />
                 <Route path="orders" element={<SalesMonitorOrdersPage />} />
+                <Route path="team" element={<SalesMonitorTeamPage />} />
             </Route>
             <Route path="enquiries/:threadId" element={<SalesMonitorThreadPage />} />
         </Routes>

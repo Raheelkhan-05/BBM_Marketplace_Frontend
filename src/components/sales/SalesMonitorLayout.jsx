@@ -77,7 +77,7 @@ export default function SalesMonitorLayout() {
                     {/* tapping the brand goes back to the app */}
                     <Link to="/home" className="gs-brand" aria-label="Back to BBM home" style={{ textDecoration: "none", color: "inherit" }}>
                         <img src="/Logo.png" alt="" />
-                        <div className="gs-co"><b>BBM</b><small>Team activity</small></div>
+                        <div className="gs-co"><b>BBM</b><small>Manage activity</small></div>
                     </Link>
 
                     <div className="gs-menu" ref={menuRef}>

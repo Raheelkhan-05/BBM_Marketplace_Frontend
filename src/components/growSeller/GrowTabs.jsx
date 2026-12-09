@@ -2,10 +2,11 @@
 // Icon-tile section navigation (grid, no sideways scroll).
 // Scroll down  -> collapses into one compact bar ("All sections"), tap to open the grid as a dropdown.
 // Scroll up    -> expands back. The nav's layout height never changes, so the page never jumps.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutGrid, Package, Megaphone, Receipt, Truck, TrendingUp, MessageSquare, Store, Users, Film, ChevronDown, BookOpen } from "lucide-react";
+import { LayoutGrid, Package, UserCog, Megaphone, Receipt, Truck, TrendingUp, MessageSquare, Store, Users, Film, ChevronDown, BookOpen } from "lucide-react";
 import useGrowBadges from "./useGrowBadges.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 import useOrderBookPending from "../../hooks/useOrderBookPending.js";
 import "./grow-modules.css";
 
@@ -22,6 +23,7 @@ const TABS = [
     { key: "customers", to: "/sell/customers", label: "Customers", Icon: Users, a: "var(--tt, #0D6E7E)", ai: "var(--tt, #0D6E7E)", match: ["/sell/customers"], soon: true },
     { key: "promote", to: "/sell/ads", label: "Promote", Icon: TrendingUp, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/sell/ads"] },
     // { key: "media", to: "/grow/media", label: "Media", Icon: Film, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/grow/media"], soon: true },
+    { key: "team", to: "/sales/monitor", label: "Team", aria: "Manage team", Icon: UserCog, a: "var(--vi, #6D3FD1)", ai: "var(--vi, #6D3FD1)", match: ["/sales/monitor"], admin: true },
 ];
 
 // Shown in the compact bar when the current page is not one of the tabs (e.g. wallet, opened from the header).
@@ -36,6 +38,10 @@ const DELTA = 6;         // ignore scroll jitter smaller than this
 
 export default function GrowTabs() {
     const { pathname } = useLocation();
+    const { effectiveLoggedIn, profile } = useAuth();
+    const teamRole = profile?.team?.role;
+    const canManageTeam = effectiveLoggedIn && (!teamRole || teamRole === "admin"); // same rule as the monitor
+    const tabs = useMemo(() => TABS.filter((t) => !t.admin || canManageTeam), [canManageTeam]);
     // Same hook the Grow FAB uses, so the numbers always match.
     const counts = useGrowBadges();
     const pendingOB = useOrderBookPending();
@@ -48,7 +54,7 @@ export default function GrowTabs() {
     const [open, setOpen] = useState(false);
 
     // null when the page isn't one of the tabs -> no tile is highlighted.
-    const current = TABS.find((t) => isActive(t, pathname)) || null;
+    const current = tabs.find((t) => isActive(t, pathname)) || null;
     const shown = current || NEUTRAL;
     const dropdown = compact && open;
 
@@ -149,7 +155,7 @@ export default function GrowTabs() {
                 <div className="gn-gridwrap">
                     <div className="gn-clip">
                         <div ref={tilesRef} id="gn-tiles" className="gn-tiles">
-                            {TABS.map((t) => {
+                            {tabs.map((t) => {
                                 const active = current === t;
                                 // const n = counts[t.key] || 0;
                                 // const n = t.key === "orderbook" ? pendingOB : counts[t.key] || 0;
@@ -162,6 +168,7 @@ export default function GrowTabs() {
                                         className="gn-tab"
                                         style={tabStyle(t)}
                                         aria-current={active ? "page" : undefined}
+                                        aria-label={t.aria}
                                         draggable={false}
                                         onClick={() => setOpen(false)}
                                     >

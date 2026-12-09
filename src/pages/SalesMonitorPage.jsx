@@ -333,7 +333,7 @@ export default function SalesMonitorPage() {
                         <div className="st-empty-card"><b>{peopleErr}</b><button type="button" className="st-btn" onClick={() => { setPeopleErr(""); loadPeople(false); }}>Try again</button></div>
                     )}
                     {people && people.length === 0 && (
-                        <div className="st-empty-card"><Users size={22} /><b>No salespeople yet</b>Invite a salesperson from the Team tab in the Console.</div>
+                        <div className="st-empty-card"><Users size={22} /><b>No salespeople yet</b>Invite a salesperson from the Team tab.</div>
                     )}
                     {people && people.length > 0 && (
                         <>

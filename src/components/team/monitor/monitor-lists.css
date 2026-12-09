@@ -75,7 +75,7 @@
     border-radius: 12px;
     background: var(--ml-s2);
     border: 1px solid var(--ml-line);
-    max-width: 460px;
+    max-width: 560px;
 }
 
 .ml-tab {
@@ -116,9 +116,14 @@
     outline-offset: 1px;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 479px) {
     .ml-tab svg {
         display: none;
+    }
+
+    .ml-tab {
+        padding: 0 4px;
+        font-size: .76rem;
     }
 }
 

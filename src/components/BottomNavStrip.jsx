@@ -37,8 +37,8 @@ import { useNotificationActions } from "../context/NotificationActionsContext.js
 import { isChatNotification } from "../utils/notificationTypes.js";
 import HelpBulb from "./HelpBulb.jsx";
 import NotificationTimeline from "./NotificationTimeline.jsx";
-import TeamPanel from "./team/TeamPanel.jsx";
-import SalesMonitorPanel from "./team/SalesMonitorPanel.jsx";
+// import TeamPanel from "./team/TeamPanel.jsx";
+// import SalesMonitorPanel from "./team/SalesMonitorPanel.jsx";
 import { stampOf } from "../utils/notificationDisplay.js";
 import { isSellerReady } from "./growSeller/growSeller.js";
 import useGrowBadges from "./growSeller/useGrowBadges.js";
@@ -447,8 +447,6 @@ export default function BottomNavStrip({ onOpenRfq }) {
     const [pageOpen, setPageOpen] = useState(false);
     const [everOpened, setEverOpened] = useState(false); // notifications list mounts on first open only
     const [tab, setTab] = useState("notifications"); // notifications | team | sales | enquiries
-    const [teamOpened, setTeamOpened] = useState(false); // Team panel mounts on first visit only
-    const [salesOpened, setSalesOpened] = useState(false); // Sales panel mounts on first visit only
     const [enquiriesOpened, setEnquiriesOpened] = useState(false);
     const [deepId, setDeepId] = useState("");
     const typing = useTypingActive();
@@ -567,28 +565,25 @@ export default function BottomNavStrip({ onOpenRfq }) {
 
     // If the person loses admin access while the Sales tab is selected, fall back to notifications.
     useEffect(() => {
-        if ((tab === "sales" && !canMonitor) || (tab === "enquiries" && !canChat)) setTab("notifications");
-    }, [tab, canMonitor, canChat]);
+        if (tab === "enquiries" && !canChat) setTab("notifications");
+    }, [tab, canChat]);
 
     // Console button badge = unread notifications only.
     const badgeTotal = unreadNotifCount + chat.total;
 
     const showTab = (k) => {
         setTab(k);
-        if (k === "team") setTeamOpened(true);
         if (k === "enquiries") setEnquiriesOpened(true);
-        if (k === "sales") setSalesOpened(true);
     };
 
     useEffect(() => {
         const id = new URLSearchParams(search).get("enquiry");
         if (!id || !effectiveLoggedIn || !profile) return;
-        if (!isHomePage) {
-            navigate(`/home?enquiry=${id}`, { replace: true });
-            return;
-        }
+        // Owners / admins read enquiries in the full-page monitor.
+        if (canMonitor) { navigate(`/sales/monitor/enquiries/${id}`, { replace: true }); return; }
+        if (!isHomePage) { navigate(`/home?enquiry=${id}`, { replace: true }); return; }
         setDeepId(id); setPageOpen(true);
-        showTab(canMonitor ? "sales" : "enquiries");
+        showTab("enquiries");
         navigate({ pathname, search: "" }, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search, effectiveLoggedIn, profile, canMonitor, isHomePage]);
@@ -602,8 +597,7 @@ export default function BottomNavStrip({ onOpenRfq }) {
         else window.location.assign(link);
     }, [markRead, navigate]);
 
-    const tabs = [["notifications", "Notifications"], ["team", "Team"],
-    ...(canMonitor ? [["sales", "Sales"]] : []), ...(canChat ? [["enquiries", "Enquiries"]] : [])];
+    const tabs = [["notifications", "Notifications"], ...(canChat ? [["enquiries", "Enquiries"]] : [])];
 
     // A chat thread is open: /grow/chat/:id (hide the dock for an immersive view)
     const inChatThread = /^\/sell\/chat\/[^/]+/.test(pathname);
@@ -794,10 +788,10 @@ export default function BottomNavStrip({ onOpenRfq }) {
                         </div>
 
                         {effectiveLoggedIn && (
-                            <div className="mt-3 flex gap-2 md:mt-0 md:shrink-0">
-                                {/* Helpline: mobile only. HelpBulb keeps its own tap behaviour */}
+                            <div className="mt-3 md:hidden">
+                                {/* Helpline: HelpBulb keeps its own tap behaviour */}
                                 <div
-                                    className="flex flex-1 items-center gap-2 rounded-xl border px-2 py-1.5 md:hidden"
+                                    className="flex items-center gap-2 rounded-xl border px-2 py-1.5"
                                     style={{ borderColor: C.hair }}
                                 >
                                     <span className={ICON_TILE} style={{ background: C.tile }}>
@@ -805,24 +799,12 @@ export default function BottomNavStrip({ onOpenRfq }) {
                                     </span>
                                     <span className="text-[13px] font-semibold tracking-wide" style={{ color: C.ink }}>Helpline</span>
                                 </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => { setPageOpen(false); signOut(); }}
-                                    className="flex flex-1 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition-colors duration-150 active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7285]/40 md:flex-none md:px-3 md:py-1.5 md:hover:bg-black/[0.04]"
-                                    style={{ borderColor: C.hair }}
-                                >
-                                    <span className={`${ICON_TILE} md:h-7 md:w-7 md:rounded-lg`} style={{ background: C.tile }}>
-                                        <LogOut className="h-4 w-4" style={{ color: C.ink }} />
-                                    </span>
-                                    <span className="text-[13px] font-semibold tracking-wide" style={{ color: C.ink }}>Sign out</span>
-                                </button>
                             </div>
                         )}
                     </div>
 
                     {/* Notifications | Team | Sales (admins) */}
-                    {effectiveLoggedIn && (
+                    {effectiveLoggedIn && tabs.length > 1 && (
                         <div
                             role="tablist" aria-label="Console sections"
                             className="mt-3 grid gap-1 rounded-xl p-1"
@@ -842,7 +824,7 @@ export default function BottomNavStrip({ onOpenRfq }) {
                                                 {countLabel(unreadNotifCount)}
                                             </span>
                                         )}
-                                        {((k === "sales" && canMonitor) || k === "enquiries") && chat.total > 0 && (
+                                        {k === "enquiries" && chat.total > 0 && (
                                             <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#d2462b] px-1 text-[10px] font-bold text-white">{countLabel(chat.total)}</span>
                                         )}
                                     </button>
@@ -873,12 +855,7 @@ export default function BottomNavStrip({ onOpenRfq }) {
                             scrollProps={scrollProps}
                         />
                     )}
-                    {teamOpened && effectiveLoggedIn && tab === "team" && (
-                        <TeamPanel token={token} active={pageOpen} scrollProps={scrollProps} />
-                    )}
-                    {salesOpened && canMonitor && tab === "sales" && (
-                        <SalesMonitorPanel token={token} active={pageOpen} scrollProps={scrollProps} openId={deepId} onOpenedId={() => setDeepId("")} />
-                    )}
+
                     {enquiriesOpened && canChat && tab === "enquiries" && (
                         <EnquiryChatsPanel token={token} active={pageOpen} scrollProps={scrollProps} openId={deepId} onOpenedId={() => setDeepId("")} />
                     )}

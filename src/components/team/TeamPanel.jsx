@@ -226,7 +226,7 @@ export default function TeamPanel({ token, active, scrollProps }) {
 
 /* ---------------------------------- People ---------------------------------- */
 
-function PeopleView({ token, data, isAdmin, reload }) {
+export function PeopleView({ token, data, isAdmin, reload }) {
     const [value, setValue] = useState("");
     const [sending, setSending] = useState(false);
     const [role, setRole] = useState("member");
@@ -529,7 +529,7 @@ const ActivityRow = memo(function ActivityRow({ e, isLast, onOpen }) {
     );
 });
 
-function ActivityLog({ token, members }) {
+export function ActivityLog({ token, members }) {
     const navigate = useNavigate();
     const [memberId, setMemberId] = useState("");
     const [events, setEvents] = useState([]);
