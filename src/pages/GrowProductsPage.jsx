@@ -113,7 +113,7 @@ const ProductCard = memo(function ProductCard({
                 : { label: "Dispatch", icon: "bolt", value: "Ready to ship", tone: "green" };
 
     const promo = it.marketing_commission_percent;
-    const promoLegacy = !Array.isArray(it.marketing_services) || !it.marketing_services.length;
+    // const promoLegacy = !Array.isArray(it.marketing_services) || !it.marketing_services.length;
     const partial = it.visibility_mode === "restricted";
     const stockCell = isMTO ? { value: "Made to order" }
         : stock == null ? { value: "Not set" }
@@ -125,7 +125,7 @@ const ProductCard = memo(function ProductCard({
         { key: "moq", section: "packaging", label: "MOQ", icon: "tag", value: it.moq != null ? `${fmtQty(it.moq)} ${compact}` : "—" },
         { key: "lead", section: "fulfilment", ...lead },
         { key: "vis", section: "customPricing", label: "Visibility", icon: "eye", value: partial ? "Partial" : "Full", tone: partial ? "amber" : "green" },
-        { key: "promo", section: "marketing", label: "Promo budget", icon: "mega", value: promo != null && promo !== "" ? `${promo}%${promoLegacy ? " · legacy" : ""}` : "—", tone: promoLegacy ? "amber" : undefined },
+        { key: "promo", section: "marketing", label: "Commission", icon: "mega", value: promo != null && promo !== "" ? `${Number(promo)}%` : "—" },
     ];
 
     const canEditPrice = !isPending && !rejected && rows.length > 0 && it.gst_percent != null;

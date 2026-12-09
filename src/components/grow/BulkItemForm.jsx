@@ -10,10 +10,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { uploadSellerFile } from "../../utils/api.js";
 import { findBrandItemMatch } from "../../utils/sellerListingApi.js";
-import { applyMatch, packagingDiffers, UNITS, GST } from "../../utils/bulkSchema.js";
+import { applyMatch, packagingDiffers, UNITS, GST, commissionOf } from "../../utils/bulkSchema.js";
 import { derivePriceBreakdown } from "../../../shared/customPricing.js";
 import { VALIDITY_OPTIONS } from "../../shared/listingValidity.js";
-import MarketingServicePicker from "../seller/listingForm/MarketingServicePicker.jsx";
+// import MarketingServicePicker from "../seller/listingForm/MarketingServicePicker.jsx";
+import CommissionPicker from "../seller/listingForm/CommissionPicker.jsx";
 import GrowBrandField from "./GrowBrandField.jsx";
 import GrowDeliveryPicker, { summarizeDelivery } from "./GrowDeliveryPicker.jsx";
 import { GrowBuyerAccessDraft } from "./GrowBuyerAccess.jsx";
@@ -253,8 +254,10 @@ export default function BulkItemForm({ token, P, onChange, say, geo, policy, err
             </Sec>
 
             {/* ---------------- promotion ---------------- */}
-            <Sec id="promo" title="Reach and promotion" sub="Charged only when an order is placed." bad={false}>
-                <MarketingServicePicker value={P.ms} onChange={(v) => patch({ ms: v })} legacyPercent={null} exampleOrderValue={pk * (Number(P.moq) || 1)} error={false} />
+            <Sec id="promo" title="Commission and visibility" sub="Paid only when you get an order. A higher commission ranks you higher." bad={secBad("promo")}>
+                <F k="cp" st={st}>
+                    <CommissionPicker value={commissionOf(P)} onChange={(v) => patch({ cp: v })} error={st.by.has("cp")} />
+                </F>
             </Sec>
 
             {/* ---------------- buyer access ---------------- */}

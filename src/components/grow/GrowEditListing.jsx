@@ -10,9 +10,9 @@ import { fetchSellerSubmissionDetail, updateSellerProductSubmission } from "../.
 import { fetchListingPolicyOptions } from "../../utils/sellerListingApi.js";
 import { submissionToInitialValues } from "../seller/listingForm/EditListingModal.jsx";
 import DispatchingLocationsPicker from "../seller/listingForm/DispatchingLocationsPicker.jsx";
-import MarketingServicePicker from "../seller/listingForm/MarketingServicePicker.jsx";
 import { VALIDITY_OPTIONS, validityLabel, resolveValidityHours } from "../../shared/listingValidity.js";
-import { normalizeServiceKeys } from "../../shared/marketingServices.js";
+import CommissionPicker from "../seller/listingForm/CommissionPicker.jsx";
+import { DEFAULT_COMMISSION_PERCENT, clampCommission, isValidCommission, parseCommission } from "../../shared/marketingServices.js";
 import GrowProductPhotos from "./GrowProductPhotos.jsx";
 import { GrowBuyerAccessLive, Seg, YN, Field } from "./GrowBuyerAccess.jsx";
 import "./grow-access.css";
@@ -28,7 +28,7 @@ const TITLES = {
     fulfilment: ["Fulfilment", "Stock or lead time"],
     delivery: ["Delivery", "Where you ship"],
     policies: ["Terms", "Returns and warranty"],
-    marketing: ["Marketing & promotion", "Promotion budget"],
+    marketing: ["Commission", "Higher commission, higher rank"],
     customPricing: ["Buyer access & pricing", "Who sees it, special prices"],
 };
 const ORDER = ["validity", "identity", "photos", "packaging", "pricing", "fulfilment", "delivery", "policies", "marketing", "customPricing"];
@@ -67,7 +67,8 @@ function computeMissing(f, only) {
     add(!f.dispatchingLocations?.country, "delivery", "dispatchingLocations", "Dispatching locations");
     add(!f.returnPolicyKey, "policies", "returnPolicyKey", "Return policy");
     add(!f.warrantyKey, "policies", "warrantyKey", "Warranty");
-    add(!Array.isArray(f.marketingServices), "marketing", "marketingServices", "Marketing plan");
+    // add(!Array.isArray(f.marketingServices), "marketing", "marketingServices", "Marketing plan");
+    add(!isValidCommission(f.marketingCommissionPercent), "marketing", "marketingCommissionPercent", "Commission");
     return m;
 }
 
@@ -99,6 +100,7 @@ export default function GrowEditListing({ token, submissionId, focusSection, onC
     const [busy, setBusy] = useState(false);
     const accessRef = useRef(null);
     const bodyRef = useRef(null);
+    const origPct = useRef(null);
     const rootRef = useRef(null);
     const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
@@ -117,8 +119,10 @@ export default function GrowEditListing({ token, submissionId, focusSection, onC
                 sampleUnitBasis: "per_unit",
                 sampleQuantity: s.sample_quantity != null ? String(s.sample_quantity) : "",
                 brandItemMatch: hasPackaging ? { id: iv.genericProductBrandId ?? null, unit: iv.unit, packSize: iv.packSize, masterPackSize: iv.masterPackSize } : null,
+                marketingCommissionPercent: s.marketing_commission_percent != null ? clampCommission(s.marketing_commission_percent) : DEFAULT_COMMISSION_PERCENT,
                 buyerAccessDraft: { mode: "public", buyers: [] },
             });
+            origPct.current = s.marketing_commission_percent != null ? clampCommission(s.marketing_commission_percent) : DEFAULT_COMMISSION_PERCENT;
             setPhase("ready");
         });
         return () => { dead = true; };
@@ -203,12 +207,14 @@ export default function GrowEditListing({ token, submissionId, focusSection, onC
                     ];
                 }
             }
+            const { marketingServices: _ms, marketingLegacyPercent: _lp, marketingCommissionPercent: cp, ...rest } = f;
+
             const payload = {
-                ...f,
+                ...rest,
                 hasOuterPack: !!f.hasOuterPack, sampleAvailable: !!f.sampleAvailable,
                 gstInclusive: !!f.gstInclusive, freightIncluded: !!f.freightIncluded,
                 validityHours: resolveValidityHours(f.validityHours),
-                marketingServices: Array.isArray(f.marketingServices) ? normalizeServiceKeys(f.marketingServices) : null,
+                ...(Number(cp) !== origPct.current ? { marketingCommissionPercent: parseCommission(cp) } : {}),
                 genericProductBrandId: f.brandItemMatch?.id || null,
                 moq: String(Math.max(1, Math.round(Number(f.moq) || 0))),
                 pricingTouched: false,
@@ -353,8 +359,7 @@ export default function GrowEditListing({ token, submissionId, focusSection, onC
 
                     {show("marketing") && (
                         <Sec id="marketing" only={only} open={open} setOpen={setOpen} count={countFor("marketing")}>
-                            <MarketingServicePicker value={f.marketingServices} onChange={(v) => set("marketingServices", v)}
-                                legacyPercent={f.marketingLegacyPercent} exampleOrderValue={pricing * (Number(f.moq) || 1)} error={bad("marketingServices")} />
+                            <CommissionPicker value={f.marketingCommissionPercent} onChange={(v) => set("marketingCommissionPercent", v)} error={bad("marketingCommissionPercent")} />
                         </Sec>
                     )}
 
