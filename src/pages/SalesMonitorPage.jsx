@@ -278,7 +278,7 @@ export default function SalesMonitorPage() {
                 <div className="sm-ph-l">
                     {/* <button type="button" className="st-ib" aria-label="Back" onClick={() => nav(-1)}><ArrowLeft size={18} /></button> */}
                     <div>
-                        <h1>Team activity</h1>
+                        <h1>Sales Team activity</h1>
                         <p>Everything your salespeople do: enquiries, orders and customers, live.</p>
                     </div>
                 </div>

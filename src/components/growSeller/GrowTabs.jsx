@@ -23,7 +23,7 @@ const TABS = [
     { key: "customers", to: "/sell/customers", label: "Customers", Icon: Users, a: "var(--tt, #0D6E7E)", ai: "var(--tt, #0D6E7E)", match: ["/sell/customers"], soon: true },
     { key: "promote", to: "/sell/ads", label: "Promote", Icon: TrendingUp, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/sell/ads"] },
     // { key: "media", to: "/grow/media", label: "Media", Icon: Film, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/grow/media"], soon: true },
-    { key: "team", to: "/sales/monitor", label: "Team", aria: "Manage team", Icon: UserCog, a: "var(--vi, #6D3FD1)", ai: "var(--vi, #6D3FD1)", match: ["/sales/monitor"], admin: true },
+    { key: "activity", to: "/sales/monitor", label: "Activity", aria: "Sales team activity", Icon: UserCog, a: "var(--vi, #6D3FD1)", ai: "var(--vi, #6D3FD1)", match: ["/sales/monitor"], admin: true },
 ];
 
 // Shown in the compact bar when the current page is not one of the tabs (e.g. wallet, opened from the header).

@@ -13,6 +13,8 @@ import {
     fetchSellerDashboard, updateSellerProfile,
     fetchSellerBankDetails, saveSellerBankDetails, uploadSellerFile,
 } from "../utils/api.js";
+import { fetchTeam } from "../utils/teamApi.js";
+import { PeopleView, ActivityLog } from "../components/team/TeamPanel.jsx";
 import { lookupPincode } from "../utils/sellerListingApi.js";
 import { WEEKDAYS } from "../components/seller/fieldConfigs.js";
 import { TRANSPORT_OPTIONS } from "../../shared/transportOptions.js";
@@ -34,6 +36,7 @@ const ICON = {
     ops: { d: "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4", s: { background: "#E3F5EC", color: "#12794A" } },
     bank: { d: "M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18", s: { background: "#FFF4C2", color: "#8A6500" } },
     look: { d: "M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.6 0-.9-.6-1.2-.6-2 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.4-4-9-9-9zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01", s: { background: "#F1E9FB", color: "#6B3FA0" } },
+    team: { d: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M17 15c2.5 0 4 1.7 4 4", s: { background: "#E4F4F7", color: "#0B7285" } },
 };
 
 const hhmm = (t) => String(t || "").slice(0, 5);
@@ -58,11 +61,12 @@ async function copyText(text) {
 // closed, and data a section loads on mount (bank details) is ready on open.
 function Collapsible({ id, title, sub, right, defaultOpen = false, children }) {
     const [open, setOpen] = useState(defaultOpen);
+    const [seen, setSeen] = useState(defaultOpen);
     const ic = ICON[id];
     const bodyId = `st-body-${id}`;
     return (
         <section className="card">
-            <button type="button" className="st-tog" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)}>
+            <button type="button" className="st-tog" aria-expanded={open} aria-controls={bodyId} onClick={() => { setSeen(true); setOpen((o) => !o); }}>
                 <span className="st-ico" style={ic.s}><svg className="ic" viewBox="0 0 24 24"><path d={ic.d} /></svg></span>
                 <span className="st-h" style={{ flex: 1, margin: 0, display: "block" }}>
                     <b>{title}</b><small>{sub}</small>
@@ -71,7 +75,7 @@ function Collapsible({ id, title, sub, right, defaultOpen = false, children }) {
                 <Ic n="chev" />
             </button>
             <div id={bodyId} hidden={!open} style={{ marginTop: 12 }}>
-                {children}
+                {typeof children === "function" ? children({ open, seen }) : children}
             </div>
         </section>
     );
@@ -621,6 +625,43 @@ function AppearanceSection({ seller, token, onSaved }) {
     );
 }
 
+function TeamBody({ token, active }) {
+    const [data, setData] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const [view, setView] = useState("members");
+
+    const load = useCallback(async () => {
+        const res = await fetchTeam(token);
+        if (res?.success) { setData(res); setFailed(false); } else setFailed(true);
+    }, [token]);
+    useEffect(() => { if (active && token) load(); }, [active, token, load]);
+
+    if (!data && !failed) return <div className="sk line" style={{ marginTop: 6 }} />;
+    if (!data) return (
+        <div>
+            <p className="sub2">Couldn't load your team.</p>
+            <button type="button" className="bt go sm" onClick={load}>Try again</button>
+        </div>
+    );
+
+    const isAdmin = data.myRole === "admin";
+    return (
+        <div>
+            {view === "activity" && isAdmin
+                ? <ActivityLog token={token} members={data.members} />
+                : <PeopleView token={token} data={data} isAdmin={isAdmin} reload={load} />}
+        </div>
+    );
+}
+
+function TeamSection({ token }) {
+    return (
+        <Collapsible id="team" title="Team" sub="People, roles and what your team does">
+            {({ open, seen }) => (seen ? <TeamBody token={token} active={open} /> : null)}
+        </Collapsible>
+    );
+}
+
 /* ---------- page ---------- */
 export default function GrowStorePage() {
     const nav = useNavigate();
@@ -692,6 +733,7 @@ export default function GrowStorePage() {
                 <div className="dcol">
                     <OperationsSection seller={seller} token={token} onSaved={load} />
                     <BankSection token={token} />
+                    <TeamSection token={token} />
                 </div>
             </div>
         </div>

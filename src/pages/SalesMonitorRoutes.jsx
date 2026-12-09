@@ -20,8 +20,6 @@ const SalesMonitorTeamPage = lazy(() => import("./SalesMonitorTeamPage.jsx"));
 const TABS = [
     ["/sales/monitor", "Activity", Activity, true],
     ["/sales/monitor/enquiries", "Enquiries", ClipboardList, false],
-    ["/sales/monitor/orders", "Orders", Package, false],
-    ["/sales/monitor/team", "Team", Users, false],
 ];
 
 // position of the current page in the browser history (react-router keeps it in history.state.idx)

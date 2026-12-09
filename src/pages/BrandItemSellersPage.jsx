@@ -49,7 +49,8 @@ import { deriveDisplayPrices, hasOuterPack, getSaleUnit, round2 } from "../share
 import { checkLocationServiceable } from "../shared/orderConstraints.js";
 import { toBuyerSellerPayload } from "../utils/buyerSellerPayload";
 import { useCart } from "../context/CartContext.jsx";
-import { addToCart, removeFromCart } from "../utils/cartApi.js";
+import OfferActions from "../components/home/OfferActions.jsx";
+import { addToCart, updateCartItem, removeFromCart } from "../utils/cartApi.js";
 import { purchaseLimits } from "../utils/pricing.js";
 import { track } from "../lib/analytics.js";
 import { resizedImageUrl } from "../utils/imageUrl";
@@ -71,7 +72,7 @@ const RECONCILE_DELAY_MS = 800;
 const BELOW_HEADER = "var(--bbm-header-h, 0px)";
 // One grid shared by the table header and every seller row (desktop).
 // Columns: Seller | Min order | Price | Action  (Delivery column is hidden)
-const ROW_GRID = "lg:grid-cols-[minmax(0,1.5fr)_110px_minmax(170px,1fr)_150px]";
+const ROW_GRID = "lg:grid-cols-[minmax(0,1.4fr)_100px_minmax(170px,1fr)_270px]";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure helpers (identical to HomeProductFeed)
@@ -1069,7 +1070,7 @@ const cartBasisFor = (s) => (Number(s.units_per_master_pack) >= 1 ? "per_master_
 // Add to cart at the seller's minimum order quantity (quantity is changed in the cart).
 // Uses the same CartContext + cart API as the Home feed. Once added it shows "In cart" with Remove.
 // Logged-out visitors can see the button; pressing it opens the login prompt.
-function SellerCartButton({ seller: s, token, isLoggedIn, onRequireLogin, onToast }) {
+function SellerCartButton({ seller: s, includeGst, token, isLoggedIn, onRequireLogin, onToast, onBuy }) {
     const { getLine, setLine } = useCart();
     const id = s.submission_id;
     const line = getLine(id);
@@ -1098,43 +1099,37 @@ function SellerCartButton({ seller: s, token, isLoggedIn, onRequireLogin, onToas
         onToast?.("Added to cart");
     };
 
-    const remove = async (e) => {
-        e.stopPropagation();
-        if (busy || needLogin()) return;
-        setBusy(true);
-        let res = null;
-        try { res = await removeFromCart(token, id); } catch { res = null; }
-        setBusy(false);
-        if (res && res.success === false) { onToast?.(res.message || "Couldn't remove the item."); return; }
-        setLine(id, 0);
-        onToast?.("Removed from cart");
-    };
-
-    // A logged-out visitor never has a cart line, so only show "In cart" when logged in.
+    // In cart: the same panel as the Home feed (quantity, total, Remove, Buy now).
     if (line && isLoggedIn) {
         return (
-            <div className="relative z-10 flex h-10 items-center justify-between gap-2 rounded-lg border px-3 md:w-full" style={{ borderColor: "#22A06B66", background: "#22A06B14" }}>
-                <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13.5px] font-bold" style={{ color: C.greenInk }}>
-                    <Check className="h-3.5 w-3.5" strokeWidth={3} /> In cart
-                </span>
-                <button type="button" onClick={remove} disabled={busy} className="whitespace-nowrap text-[11.5px] font-bold underline-offset-2 hover:underline disabled:opacity-50" style={{ color: C.muted }}>
-                    {busy ? "…" : "Remove"}
-                </button>
+            <div className="col-span-2 w-full [&>div]:mt-0">
+                <OfferActions
+                    variant="list" seller={s} includeGst={includeGst} token={token} isLoggedIn={isLoggedIn}
+                    onRequireLogin={onRequireLogin} onToast={onToast}
+                    onBuyNow={(quantity, basis) => onBuy({ quantity, basis })}
+                />
             </div>
         );
     }
 
     return (
-        <button
-            type="button"
-            onClick={add}
-            disabled={busy || lim.outOfStock}
-            className="relative z-10 flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[14px] font-bold transition-transform active:scale-[0.98] disabled:opacity-60 md:w-full"
-            style={{ background: "#FFD60A", color: C.ink }}
-        >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
-            Add to cart
-        </button>
+        <div className="flex items-stretch gap-2 md:flex-col">
+            <button
+                type="button" onClick={add} disabled={busy || lim.outOfStock}
+                className="relative z-10 flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[14px] font-bold transition-transform active:scale-[0.98] disabled:opacity-60 md:w-full"
+                style={{ background: "#FFD60A", color: C.ink }}
+            >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
+                Add to cart
+            </button>
+            <button
+                type="button" onClick={(e) => { e.stopPropagation(); onBuy(null); }}
+                className="relative z-10 flex h-10 w-full items-center justify-center rounded-lg text-[15px] font-bold text-white"
+                style={{ background: C.buy }}
+            >
+                Buy now
+            </button>
+        </div>
     );
 }
 
@@ -1220,14 +1215,8 @@ function SellerRow({
                             <Pencil className="h-3.5 w-3.5" /> Edit listing
                         </button>
                     ) : interactive ? (
-                        <div className="flex items-stretch gap-2 md:flex-col">
-                            {/* <div data-swipe-buy="" className="relative z-10 min-w-0 flex-1 md:hidden" onClick={(e) => e.stopPropagation()}>
-                                <SlideToConfirm compact label="Swipe to buy" busyLabel="Opening…" doneLabel="Opening…" resetKey={`${s.submission_id}:${slideTick}`} onConfirm={onBuy} />
-                            </div> */}
-
-                            <SellerCartButton seller={s} token={token} isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin} onToast={onToast} />
-                            <span className="h-10 w-full items-center justify-center rounded-lg text-[15px] font-bold text-white flex" style={{ background: C.buy }}>Buy now</span>
-                        </div>
+                        <SellerCartButton seller={s} includeGst={includeGst} token={token} isLoggedIn={isLoggedIn}
+                            onRequireLogin={onRequireLogin} onToast={onToast} onBuy={onBuy} />
                     ) : null}
                 </div>
             </div>
@@ -1648,7 +1637,16 @@ export default function BrandItemSellersPage() {
     const alreadySelling = brandItemHint?.has_own_listing === true || items.some((s) => isOwnSellerRow(s, currentUserId));
     const showFullSkeleton = loading && items.length === 0;
     const canSell = !alreadySelling && !showFullSkeleton;
-    const sellClick = () => (effectiveLoggedIn ? setSellOpen(true) : requireLogin("Login to list your own offer for this product."));
+    // Same flow as HomeProductFeed.handleSell: open the Grow "sell this item" page.
+    const sellClick = useCallback(() => {
+        track("sell_this_clicked", { source: "seller_page", product_id: String(product.id) });
+        navigate(`/sell/sell/${product.id}`, {
+            state: {
+                from: `${location.pathname}${location.search}${location.hash || ""}`,
+                brandItem: product,
+            },
+        });
+    }, [navigate, product, location.pathname, location.search, location.hash]);
 
     const sellerTotal = total ?? items.length;
     const countLabel = showFullSkeleton
@@ -1812,7 +1810,7 @@ export default function BrandItemSellersPage() {
                                                 token={token}
                                                 savingOwn={savingOwnPriceId === s.submission_id}
                                                 slideTick={slideTick}
-                                                onBuy={() => handleBuySeller(s)}
+                                                onBuy={(intent) => handleBuySeller(s, intent)}
                                                 onToast={(message) => showToast(message, 2200)}
                                                 onRequireLogin={() => requireLogin("Login to add items to your cart and place an order.")}
                                                 onOwnApply={(payload) => handleOwnPriceSave(s.submission_id, payload)}
@@ -1840,9 +1838,6 @@ export default function BrandItemSellersPage() {
             <AnimatePresence>
                 {loginPrompt && (
                     <LoginPromptModal open message={loginPrompt.message} onConfirm={confirmLogin} onCancel={cancelLogin} />
-                )}
-                {sellOpen && (
-                    <SellThisItemModal brand={product} onClose={() => setSellOpen(false)} />
                 )}
                 {buySeller && buyerSellerPayload && (
                     <BuyNowModal
