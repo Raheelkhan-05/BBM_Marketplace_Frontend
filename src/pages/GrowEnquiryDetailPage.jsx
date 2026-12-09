@@ -435,10 +435,10 @@ export default function GrowEnquiryDetailPage() {
                         </div>
                     </>
                 )}
-
+                {/* 
                 <div style={{ paddingBottom: "calc(80px + env(safe-area-inset-bottom, 0px))" }}>
                     <PublicFooter />
-                </div>
+                </div> */}
             </div>
 
             {!loading && item && !isMine && live && (
