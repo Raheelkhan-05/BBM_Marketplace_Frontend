@@ -4621,7 +4621,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                                                                                     return toggleDropdown(item);
                                                                                 }}
                                                                                 hideFrom={!!shopSlug}
-                                                                                showTapHint={showHint && !shopSlug && item.id === firstHintId}
+                                                                                showTapHint={showHint && !shopSlug && !pinnedOnly && item.id === firstHintId}
                                                                                 onPrefetch={undefined}
                                                                                 onRequireLogin={() => requireLogin("Login to view real seller pricing.")}
                                                                                 animateEntrance={newlyAppearedIds.has(item.id)}

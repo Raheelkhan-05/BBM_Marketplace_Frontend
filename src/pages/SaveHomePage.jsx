@@ -29,6 +29,7 @@ import ImageLightbox from "../components/ImageLightbox.jsx";
 import { fetchRfqList, closeRfq } from "../utils/rfqApi.js";
 import { fmtNum, timeAgo } from "../utils/rfqUtils.js";
 import { shareEnquiry, enquiryPath } from "../utils/rfqShare.js";
+import Row from "../components/save/PriceListRow.jsx";
 import { MENU_ROUTES } from "../components/menuItems.js";
 
 const PAGE = 12;
@@ -108,167 +109,7 @@ const bucket = (list, n) => {
     return cols;
 };
 
-function QuoteItem({ q, unit, totalUnits }) {
-    const place = [q.city, q.state].filter(Boolean).join(", ");
-    const product = [q.productName, q.brandName].filter(Boolean).join(" · ");
-    const unitPrice = unitPriceOf(q, totalUnits);
-    return (
-        <div className="sh-qt">
-            <div>
-                <b>{q.sellerName || "Supplier"}</b>
-                {product && <small>{product}</small>}
-                {place && <small><MapPin size={12} />{place}</small>}
-                <div className="sh-chips">
-                    {q.moq != null && <span className="sh-chip"><Package size={12} />MOQ {fmtNum(q.moq)}</span>}
-                    {q.deliveryDays != null && <span className="sh-chip"><Clock size={12} />{etaText(q)}</span>}
-                    {q.freightIncluded != null && (
-                        <span className={`sh-chip${q.freightIncluded ? " ok" : ""}`}><Truck size={12} />{q.freightIncluded ? "Freight included" : "Freight extra"}</span>
-                    )}
-                    <span className="sh-chip">{validText(q)}</span>
-                </div>
-                {q.submissionId && <Link className="sh-btn sm go" style={{ marginTop: 10 }} to={`/p/${q.submissionId}`}><ShoppingCart size={14} />Buy this product</Link>}
-            </div>
-            <div className="sh-qp">
-                {unitPrice != null ? (<>
-                    <b>{inrUnit(unitPrice)}</b>
-                    <small>per {unit} · incl. GST</small>
-                </>) : (<>
-                    <b>{inrFmt(q.price)}</b>
-                    <small>per pack · incl. GST</small>
-                </>)}
-                <small>Total {inrFmt(q.total)}</small>
-            </div>
-        </div>
-    );
-}
-
-function QuotesDropdown({ item, onInfo, onOpenPage, onShare, onEdit, onClose }) {
-    const quotes = quotesOf(item);
-    const isSales = item.source === "sales";
-    const live = item.status === "approved" && !isSales;
-    const canEdit = !isSales && ["pending_review", "rejected"].includes(item.status);
-
-    const count = quoteCountOf(item);
-
-    const canClose = ["pending_review", "approved"].includes(item.status);
-    const totalUnits = totalUnitsOf(item); // the buyer's quantity in the individual unit
-    const salesperson = realName(item.salespersonName) || "Your salesperson";
-
-    let message = null;
-    if (item.status === "pending_review") message = ["Waiting for review", "Suppliers can send quotes once our team approves this item."];
-    else if (item.status === "closed") message = ["This item is closed", "Suppliers can no longer send quotes."];
-    else if (!quotes.length) {
-        message = count > 0
-            ? [`${count} quote${count === 1 ? "" : "s"} received`, "Open the enquiry page to compare them."]
-            : ["No quotes yet", "Quotes from suppliers will appear here as soon as they send them."];
-    }
-
-    return (
-        <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.24, ease: EASE }}
-            className="sh-dd"
-        >
-            <div className="sh-ddi">
-                <div className="sh-ddh"><span>Quotes from suppliers</span><span>{timeAgo(item.createdAt || item.publishedAt)}</span></div>
-
-                {item.status === "rejected" && item.reviewNote && <p className="sh-rej">{item.reviewNote}</p>}
-
-
-                {isSales ? (
-                    <div className="sh-qts">
-                        {(item.salesQuotes || []).length === 0 && (
-                            <div className="sh-ddm"><b>No quotations sent yet</b>{salesperson} manages this enquiry in the Sales workspace.</div>
-                        )}
-                        {(item.salesQuotes || []).map((q) => (
-                            <div className="sh-qt" key={q.id}>
-                                <div><b>Quotation · {q.itemsCount} item{q.itemsCount === 1 ? "" : "s"}</b>
-                                    <small>{postedAt(q.createdAt)}{q.channels?.length ? ` · via ${q.channels.join(", ")}` : ""}</small></div>
-                                <div className="sh-qp"><b>{inrFmt(q.total)}</b><small>incl. GST</small></div>
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    <>
-                        {quotes.length > 0 && (<div className="sh-qts" data-lenis-prevent>{quotes.map((q, i) => <QuoteItem key={q.id ?? i} q={q} unit={item.unit} totalUnits={totalUnits} />)}</div>)}
-                        {message && item.status !== "rejected" && <div className="sh-ddm"><b>{message[0]}</b>{message[1]}</div>}
-                    </>
-                )}
-
-                <div className="sh-dda">
-                    <button type="button" className="sh-btn sm" onClick={onInfo}><Info size={15} />Details</button>
-                    {!isSales && <button type="button" className="sh-btn sm" onClick={onOpenPage}><ExternalLink size={15} />Enquiry page</button>}
-                    {live && <button type="button" className="sh-btn sm" onClick={onShare}><Share2 size={15} />Share</button>}
-                    {canEdit && <button type="button" className="sh-btn sm" onClick={onEdit}><Pencil size={15} />{item.status === "rejected" ? "Fix & resubmit" : "Edit"}</button>}
-                    {canClose && <button type="button" className="sh-btn sm" onClick={onClose}><XCircle size={15} />Close</button>}
-                </div>
-            </div>
-        </motion.div>
-    );
-}
-
-function Row({ item, isOpen, onToggle, onInfo, onOpenPage, onShare, onEdit, onClose, onZoom }) {
-    const total = totalUnitsOf(item); // one quantity, in the individual unit
-    const isSales = item.source === "sales";
-    const count = isSales ? (item.salesQuotes || []).length : quoteCountOf(item);
-    const statusLabel = isSales && item.status === "approved" ? "Open" : (STATUS_LABEL[item.status] || item.status);
-    const images = (item.images || []).filter(Boolean);
-    const hasImage = images.length > 0;
-    const name = toTitle(item.productName) || (isSales ? "Sales enquiry" : "Untitled product");
-    const by = isSales ? realName(item.salespersonName) : "";
-    const posted = postedAt(item.createdAt);
-    const toggleKey = (e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); }
-    };
-
-    // The thumbnail sits inside the row's toggle (also a role="button"), so it stops the click from toggling the row.
-    const zoom = (e) => { e.stopPropagation(); onZoom(images, 0, name); };
-    const zoomKey = (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onZoom(images, 0, name); }
-    };
-
-    return (
-        <div className={`sh-row${isOpen ? " open" : ""}`}>
-            <div className="sh-rh" role="button" tabIndex={0} aria-expanded={isOpen} onClick={onToggle} onKeyDown={toggleKey}>
-                <div
-                    className="sh-th"
-                    {...(hasImage ? {
-                        role: "button", tabIndex: 0, "aria-label": `View image of ${name}`,
-                        onClick: zoom, onKeyDown: zoomKey, style: { cursor: "zoom-in" },
-                    } : {})}
-                >
-                    {hasImage ? <img src={images[0]} alt="" loading="lazy" /> : String(item.productName ?? name).trim()[0]?.toUpperCase() || "?"}
-                </div>
-                <div className="sh-in">
-                    <p className="sh-rn">{name}</p>
-                    {total > 0 && <p className="sh-rq">{fmtNum(total)} {item.unit}</p>}
-                    {isSales && <p className="sh-rq" style={{ opacity: .75 }}>For {item.customerName || item.customerGstin || "customer"}{by ? ` · by ${by}` : ""}</p>}
-                    {posted && <p className="sh-rq" style={{ opacity: .75 }}>Posted {timeAgo(item.createdAt)} · {posted}</p>}
-                    <div className="sh-rqt">
-                        <span>{isSales ? "Quotations sent" : "Quotes received"}<b className={count > 0 ? "has" : ""}>{count}</b></span>
-                        <span className={`sh-st ${item.status}`}><i />{statusLabel}</span>
-                    </div>
-                </div>
-                <div className="sh-rt">
-                    <button type="button" className="sh-ic" aria-label={`Details of ${name}`} onClick={(e) => { e.stopPropagation(); onInfo(); }}>
-                        <Info size={18} />
-                    </button>
-                    <ChevronDown className="sh-chv" size={18} aria-hidden="true" style={{ color: "var(--mute)" }} />
-                </div>
-            </div>
-            <AnimatePresence initial={false}>
-                {isOpen && (
-                    <QuotesDropdown item={item} onInfo={onInfo} onOpenPage={onOpenPage} onShare={onShare} onEdit={onEdit} onClose={onClose} />
-                )}
-            </AnimatePresence>
-        </div>
-    );
-}
-
-function SaveHomePageInner() {
+function SaveHomePageInner({ embedded = false }) {
     const nav = useNavigate();
     const { token } = useAuth();
 
@@ -297,9 +138,13 @@ function SaveHomePageInner() {
     const [toast, setToast] = useState("");
     const [searchParams, setSearchParams] = useSearchParams();
     useEffect(() => {
+        const wanted = searchParams.get("status");
+        if (wanted !== null) setStatus(wanted === "all" ? "" : wanted);
         if (searchParams.get("new")) {
             setWizard({ mode: "create", initial: null });
-            setSearchParams({}, { replace: true });
+            const next = new URLSearchParams(searchParams);
+            next.delete("new");
+            setSearchParams(next, { replace: true });
         }
     }, [searchParams, setSearchParams]);
 
@@ -435,26 +280,27 @@ function SaveHomePageInner() {
     const quotesTile = quotesTotal ?? (items.length ? items.reduce((s, it) => s + quoteCountOf(it), 0) : null);
 
     return (
-        <div className="sh-w">
-            <div className="sh-sec" ref={listRef} style={{ marginTop: 18 }}>
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
-                    <button
-                        type="button"
-                        onClick={goBack}
-                        aria-label="Go back to Buy"
-                        className="sh-ic"
-                        style={{ flexShrink: 0, marginTop: 2 }}
-                    >
-                        <ArrowLeft size={20} strokeWidth={2.4} />
-                    </button>
-                    <div style={{ minWidth: 0 }}>
-                        <h2>My purchase price list</h2>
-                        <p className="sh-sub" style={{ marginTop: 4 }}>Everything you have asked suppliers to price.</p>
+        <div className="sh-w" style={embedded ? { padding: 0, margin: 0, maxWidth: "none" } : undefined}>
+            {!embedded && (
+                <div className="sh-sec" ref={listRef} style={{ marginTop: 18 }}>
+                    <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
+                        <button
+                            type="button"
+                            onClick={goBack}
+                            aria-label="Go back to Buy"
+                            className="sh-ic"
+                            style={{ flexShrink: 0, marginTop: 2 }}
+                        >
+                            <ArrowLeft size={20} strokeWidth={2.4} />
+                        </button>
+                        <div style={{ minWidth: 0 }}>
+                            <h2>My purchase price list</h2>
+                            <p className="sh-sub" style={{ marginTop: 4 }}>Everything you have asked suppliers to price.</p>
+                        </div>
                     </div>
+                    {!loading && !error && <span className="sh-cntp">{total} item{total === 1 ? "" : "s"}</span>}
                 </div>
-                {!loading && !error && <span className="sh-cntp">{total} item{total === 1 ? "" : "s"}</span>}
-            </div>
-
+            )}
             <div className="sh-tb">
                 <label className="sh-srch">
                     <Search size={18} />
@@ -558,10 +404,10 @@ function SaveHomePageInner() {
 }
 
 // BuyerAddressProvider is safe to nest: if the app already mounts it higher up, this just renders the page.
-export default function SaveHomePage() {
+export default function SaveHomePage({ embedded = false }) {
     return (
         <BuyerAddressProvider>
-            <SaveHomePageInner />
+            <SaveHomePageInner embedded={embedded} />
         </BuyerAddressProvider>
     );
 }

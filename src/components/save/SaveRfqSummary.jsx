@@ -586,12 +586,12 @@ export default function SaveRfqSummary() {
                 <div className="qf-foot">
                     <p className="qf-lb">Your requests</p>
                     <div className="qf-strip">
-                        <Link className="qf-st w" to="/buy/rfq" aria-label={`${openCount ?? 0} waiting for prices. Open your list`}>
+                        <Link className="qf-st w" to="/buy?tab=list&status=approved" state={{ jump: true }} aria-label={`${openCount ?? 0} waiting for prices. Open your list`}>
                             <i><Hourglass size={18} strokeWidth={2.2} /></i>
                             <span><b>{openCount ?? "–"}</b><small>Waiting</small></span>
                             <ChevronRight size={16} strokeWidth={2.6} />
                         </Link>
-                        <Link className={`qf-st r${quotesTotal > 0 ? " new" : ""}`} to="/buy/rfq" aria-label={`${quotesTotal ?? 0} prices received. Compare them`}>
+                        <Link className={`qf-st r${quotesTotal > 0 ? " new" : ""}`} to="/buy?tab=list&status=all" state={{ jump: true }} aria-label={`${quotesTotal ?? 0} prices received. Compare them`}>
                             <i><Inbox size={18} strokeWidth={2.2} /></i>
                             <span><b>{quotesTotal ?? "–"}</b><small>{quotesTotal > 0 ? "To compare" : "Received"}</small></span>
                             <ChevronRight size={16} strokeWidth={2.6} />
