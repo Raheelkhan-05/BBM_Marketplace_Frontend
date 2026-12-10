@@ -429,32 +429,6 @@ function SaveHomePageInner() {
 
     return (
         <div className="sh-w">
-            <div className="sh-sec" style={{ marginTop: 22 }}>
-                <div>
-                    <h1 className="sh-pt">RFQs</h1>
-                    <p className="sh-sub" style={{ marginTop: 4 }}>Ask suppliers for prices and compare their quotes.</p>
-                </div>
-            </div>
-
-            <div className="sh-kp">
-                <button type="button" style={{ "--a": "var(--or)" }} onClick={openFilter}>
-                    <b>{openCount ?? "–"}</b><span>Open RFQs</span>
-                </button>
-                <button type="button" style={{ "--a": "var(--bl)" }} onClick={openFilter}>
-                    <b>{quotesTile ?? "–"}</b><span>Quotes received</span>
-                </button>
-            </div>
-
-            <div className="sh-act">
-                <button type="button" className="sh-post" onClick={startPost}>
-                    <span className="pi"><Send size={22} strokeWidth={2.4} /></span>
-                    <span className="tx"><b>Add to my price list</b><small>Tell suppliers what you need and get their prices.</small></span>
-                    <ArrowRight className="ar" size={22} />
-                </button>
-                <button type="button" className="sh-btn" onClick={() => setBulkOpen(true)}><Upload size={17} />Bulk upload</button>
-                <Link className="sh-btn" to={MENU_ROUTES.home}>Explore products<ArrowRight size={17} /></Link>
-            </div>
-
             <div className="sh-sec" ref={listRef}>
                 <div>
                     <h2>My purchase price list</h2>

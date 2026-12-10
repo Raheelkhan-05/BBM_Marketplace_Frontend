@@ -80,7 +80,6 @@ const SellersIcon = ({ size = 20 }) => <Store size={size} strokeWidth={2.3} aria
 // Labels shown under each dock circle live here, change them in one place.
 // `quick` tiles open a Home feed view; the others are plain routes.
 const TILES = {
-    sellers: { key: "sellers", label: "Sellers", Icon: SellersIcon, to: "/sellers", theme: FAB_THEME.sellers },
     grow: { key: "grow", label: "Sell", Icon: GrowIcon, to: "/sell", theme: FAB_THEME.grow },
     save: { key: "save", label: "Buy", Icon: SaveIcon, to: "/buy", theme: FAB_THEME.save, raised: true }, // bigger + ping ring on desktop
 };
@@ -473,7 +472,8 @@ export default function BottomNavStrip({ onOpenRfq }) {
     // Last dock slot: Console (or Sign in for guests) on the home pages only, Home everywhere else.
     // The pinned view (/home?pinned=1) shows Home too.
     const lastSlot = isHomePage ? (effectiveLoggedIn ? "console" : "login") : "home";
-    const activeKey = inSellers ? "sellers" : inGrow ? "grow" : inSave ? "save" : null;
+
+    const activeKey = inGrow ? "grow" : inSave ? "save" : null;
 
     const shopName = profile?.shop_slug ? formatShopName(profile.shop_slug) : "BBM";
     const tileGap = isDesktop ? 8 : 0;
@@ -490,9 +490,9 @@ export default function BottomNavStrip({ onOpenRfq }) {
     const growTo = effectiveLoggedIn && isSellerReady(profile, token) ? "/sell/dashboard" : "/sell";
 
     // Always the same three tiles, in the same order: Sellers, Buy, Sell.
-    const tiles = [TILES.sellers, TILES.save, TILES.grow].map((t) => ({
+    const tiles = [TILES.save, TILES.grow].map((t) => ({
         ...t,
-        to: t.key === "grow" ? growTo : t.to,
+        to: t.to,
         size: isDesktop ? (t.raised ? DESKTOP_SIZE_RAISED : DESKTOP_SIZE) : MOBILE_SIZE,
         icon: isDesktop ? (t.raised ? 22 : 20) : 24,
         ping: !!t.raised,
@@ -704,7 +704,7 @@ export default function BottomNavStrip({ onOpenRfq }) {
                         {/* Tiles group: collapses to 0 width (and 0 gap) while the Console is open (desktop only).
                             Mobile: 3 tiles share flex-[3]; the last slot is flex-1, so all 4 slots are equal. */}
                         <motion.div
-                            className={`relative ${isDesktop ? "" : "min-w-0 flex-[3]"}`}
+                            className={`relative ${isDesktop ? "" : "min-w-0 flex-[2]"}`}
                             initial={false}
                             animate={
                                 isDesktop
