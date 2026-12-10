@@ -551,7 +551,7 @@ export default function SaveRfqSummary() {
                         : sent ? <><Check size={20} strokeWidth={3} />Sent to sellers</>
                             : <>Get prices<span className="qf-go-i"><Send size={15} strokeWidth={2.4} /></span></>}
                 </button>
-                <p className="qf-note"><Check size={13} strokeWidth={3} />Sellers see your request after a quick check.</p>
+                {/* <p className="qf-note"><Check size={13} strokeWidth={3} />Sellers see your request after a quick check.</p> */}
             </form>
 
             {/* Status (tap to see the full list) */}
