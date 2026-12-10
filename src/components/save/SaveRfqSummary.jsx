@@ -112,7 +112,7 @@ const CSS = `
 .sv .qf-hero{position:relative;overflow:hidden;padding:18px 16px 56px;border-radius:24px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(30,120,214,.55),transparent 55%),radial-gradient(80% 70% at 0% 100%,rgba(255,214,10,.20),transparent 60%),linear-gradient(140deg,var(--q-ink),#0B3A47 60%,var(--q-tt))}
 .sv .qf-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .sv .qf-h1{margin:0;font-size:30px;line-height:32px;font-weight:800;letter-spacing:-.6px}
-.sv .qf-sub{margin:4px 0 0;font-size:13.5px;line-height:20px;font-weight:500;color:rgba(255,255,255,.78)}
+.sv .qf-sub{margin:4px 0 0;font-size:13.5px;letter-spacing:0.1px; line-height:20px;font-weight:500;color:rgba(255,255,255,.78)}
 .sv .qf-browse{flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;backdrop-filter:blur(6px);transition:background .15s}
 .sv .qf-browse:hover{background:rgba(255,255,255,.22);color:#fff}
 .sv .qf-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:16px 0 0;padding:0;list-style:none}
@@ -207,6 +207,13 @@ const CSS = `
 .sv .qf-bulk:active{transform:scale(.99)}
 .sv .qf-bi{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#fff;box-shadow:0 2px 6px -2px rgba(8,34,43,.25)}
 .sv .qf-wrap button:focus-visible,.sv .qf-wrap a:focus-visible,.sv .qf-unit select:focus-visible{outline:3px solid color-mix(in srgb,var(--q-bl) 45%,transparent);outline-offset:2px}
+/* Exact product checkbox: compact, sits in the quantity row */
+.sv .qf-exact{flex:none;display:flex;align-items:center;gap:6px;height:48px;padding:0 8px;border:1.5px solid var(--q-line);border-radius:14px;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.sv .qf-exact:has(input:checked){background:color-mix(in srgb,var(--q-bl) 8%,#fff);border-color:color-mix(in srgb,var(--q-bl) 55%,#fff)}
+.sv .qf-exact input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--q-bl);cursor:pointer}
+.sv .qf-exact span{display:flex;flex-direction:column;white-space:nowrap}
+.sv .qf-exact b{font-size:13.5px;letter-spacing:0.1px; line-height:15px;font-weight:800;color:var(--q-ink)}
+.sv .qf-exact:focus-within{outline:3px solid color-mix(in srgb,var(--q-bl) 45%,transparent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.sv .qf-wrap *{transition:none!important}}
 `;
 
@@ -409,9 +416,14 @@ export default function SaveRfqSummary() {
                 <div className="qf-top">
                     <div>
                         <h2 id="buy-rfq-title" className="qf-h1">Get the best price</h2>
-                        <p className="qf-sub">Tell us what you need. Sellers quote you.</p>
                     </div>
                     <Link className="qf-browse" to={MENU_ROUTES.home}>Browse<ArrowRight size={14} strokeWidth={2.4} /></Link>
+                </div>
+                <div className="qf-top">
+                    <div>
+                        <p className="qf-sub">Re-inquire multiple sellers, compare prices & reduce purchase costs. Find suppliers for your new requirements</p>
+                    </div>
+
                 </div>
                 <ol className="qf-steps" aria-label="How it works">
                     <li><i>1</i>Tell us</li>
@@ -459,7 +471,7 @@ export default function SaveRfqSummary() {
                     />
                 </div>
 
-                {/* 2. Quantity + unit, Similar OK */}
+                {/* 2. Quantity + unit + exact product (one row) */}
                 <div className="qf-g">
                     <p className="qf-lb">Quantity</p>
                     <div className="qf-r">
@@ -480,16 +492,17 @@ export default function SaveRfqSummary() {
                                 <ChevronDown size={14} strokeWidth={2.6} />
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={!!form.acceptEquivalent}
-                            className="qf-sim"
-                            onClick={() => set("acceptEquivalent", !form.acceptEquivalent)}
-                            title="Sellers may offer a similar product"
-                        >
-                            <span className="qf-sw" />Similar OK
-                        </button>
+                        <label className="qf-exact" title="Do you want this exact product? Tick for yes, leave empty if similar products are fine.">
+                            <input
+                                type="checkbox"
+                                checked={!form.acceptEquivalent}
+                                onChange={(e) => set("acceptEquivalent", !e.target.checked)}
+                            />
+                            <span>
+                                <b>Want this</b>
+                                <b>exact product?</b>
+                            </span>
+                        </label>
                     </div>
                 </div>
 
