@@ -2792,7 +2792,7 @@ button.gc-sech {
 
 .gk.gn .gn-tiles-sv {
     display: grid !important;
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 8px 6px;
 }
 
@@ -2994,29 +2994,4 @@ button.gc-sech {
 
 .gk.gn .gn-tab[aria-current="page"]:hover .gn-xmark {
     color: var(--k-red);
-}
-
-/* Buy > Pinned: the in-page strip hands over to the compact bar (same count + GST live there).
-   It collapses to zero height, so it takes no space while the compact bar is showing. */
-/* Buy > Pinned. Layout changes SNAP (no height transitions): animating the height of things above
-   the list moves the scroll position every frame, which made the compact bar flicker. */
-html:has(.bbm-pin-strip) {
-    overflow-anchor: none;
-    /* the browser must not nudge scroll when the layout above changes */
-}
-
-/* strip: removed from layout while the compact bar is showing */
-body:has(.gn[data-c="true"]) .bbm-pin-strip {
-    display: none;
-}
-
-/* nav: reserve the full height when expanded, only the bar height when compact */
-body:has(.bbm-pin-strip) nav.gk.gn {
-    min-height: 0;
-    height: var(--gn-full, auto);
-}
-
-/* compact: reserve the bar height plus a breathing gap, so the first row clears the bar and its shadow */
-body:has(.bbm-pin-strip) nav.gk.gn[data-c="true"] {
-    height: calc(var(--gn-bar, 64px) + 60px);
 }
