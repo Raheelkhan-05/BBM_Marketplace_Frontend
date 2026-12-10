@@ -8,7 +8,8 @@
 //   2. Specifications (optional) ................ [Similar OK]
 //   3. [Unit]  [Total quantity]
 //   4. How often:  One-time | Weekly | Monthly ...           (scrolls sideways)
-//   5. Quotes from: Anywhere in India | Choose places         (+ location picker when "Choose places")
+//   5. Quotes from: My city | My state | Anywhere in India | Choose places
+//      (city and state come from the Deliver to address; "Choose places" opens the location picker)
 //   6. Deliver to: the same address picker as the Home header (AddressBook compact, via DeliverToBar)
 //   7. [ Get prices ]
 //
@@ -27,6 +28,7 @@ import useRfqLive from "../../hooks/useRfqLive.js";
 import RfqBulkUploadModal from "../rfq/RfqBulkUploadModal.jsx";
 import { fetchRfqList, createRfq } from "../../utils/rfqApi.js";
 import { uploadSellerFile } from "../../utils/api.js";
+import { fetchGeoCountries } from "../../utils/sellerListingApi.js";
 import DeliverToBar from "../shipping/DeliverToBar.jsx";
 import DispatchingLocationsPicker from "../seller/listingForm/DispatchingLocationsPicker.jsx";
 import {
@@ -66,9 +68,26 @@ const readAddress = (a) => {
     return pincode || city || state ? { pincode, city, state, line } : null;
 };
 
+// supplierLocations uses DispatchingLocationsPicker's own value shape:
+//   { country, mode: "exclude" | "include", excludedStates, citiesByState, includedStates, includedCitiesByState }
+// "Include" mode with one state = only that state. Adding includedCitiesByState[state] = [city] narrows it to
+// that city (no entry = every city in the state). So "My city" / "My state" open in the picker exactly as chosen.
+const onlyIn = (country, state, city) => ({
+    country: country || { name: "India" },
+    mode: "include",
+    excludedStates: [],
+    citiesByState: {},
+    includedStates: [state],
+    includedCitiesByState: city ? { [state]: [city] } : {},
+});
+const emptyLocations = () => {
+    const v = EMPTY_RFQ_FORM.supplierLocations;
+    return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
+};
+
 const DELIVERY_KEYS = ["deliveryPincode", "deliveryCity", "deliveryState"];
 const ORDER = ["productName", "unit", "quantity", "recurringFrequency", "supplierLocations", ...DELIVERY_KEYS];
-const EMPTY = () => ({ ...EMPTY_RFQ_FORM, packSize: "1", consumptionType: "one_time", paymentTerms: ADVANCE, supplierScope: "any", supplierLocations: [] });
+const EMPTY = () => ({ ...EMPTY_RFQ_FORM, packSize: "1", consumptionType: "one_time", paymentTerms: ADVANCE, supplierScope: "any", supplierLocations: emptyLocations() });
 
 const CSS = `
 .sv .qf{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:20px;background:#fff;box-shadow:0 10px 26px -20px rgba(8,34,43,.45)}
@@ -137,6 +156,17 @@ export default function SaveRfqSummary() {
     const [sent, setSent] = useState(false);
     const [error, setError] = useState("");
     const [uploading, setUploading] = useState(false);
+    // Quotes from: "city" | "state" | "any" | "custom". City / state follow the Deliver to address.
+    const [where, setWhere] = useState("any");
+    // India, as the geo API returns it (with its id), so preset places match what the picker would save.
+    const [india, setIndia] = useState(null);
+    useEffect(() => {
+        let live = true;
+        fetchGeoCountries()
+            .then((r) => { if (live && r?.success) setIndia(r.items.find((c) => c.name?.toLowerCase() === "india") || null); })
+            .catch(() => { });
+        return () => { live = false; };
+    }, []);
 
     const [openCount, setOpenCount] = useState(null);
     const [quotesTotal, setQuotesTotal] = useState(null);
@@ -157,6 +187,40 @@ export default function SaveRfqSummary() {
             deliveryAddress: addr?.line || "",
         }));
     }, [addr]);
+
+    // Turn the "Quotes from" choice into supplierScope + supplierLocations.
+    // City / state are rebuilt whenever the Deliver to address changes; "Choose places" keeps what the buyer picked.
+    useEffect(() => {
+        setForm((f) => {
+            if (where === "any") return { ...f, supplierScope: "any", supplierLocations: emptyLocations() };
+            if (where === "custom") return { ...f, supplierScope: "specific" };
+            if (where === "city" && addr?.city && addr?.state) {
+                return { ...f, supplierScope: "specific", supplierLocations: onlyIn(india, addr.state, addr.city) };
+            }
+            if (where === "state" && addr?.state) {
+                return { ...f, supplierScope: "specific", supplierLocations: onlyIn(india, addr.state) };
+            }
+            return f;
+        });
+    }, [where, addr, india]);
+
+    // No address yet: My city / My state can't work, fall back to anywhere.
+    useEffect(() => {
+        if ((where === "city" && !addr?.city) || (where === "state" && !addr?.state)) setWhere("any");
+    }, [where, addr]);
+
+    const pickCustom = () => {
+        // Start "Choose places" from the buyer's own city so they only add more, not start from scratch.
+        setForm((f) => ({
+            ...f,
+            supplierScope: "specific",
+            // Keep a city / state already chosen; otherwise start from the buyer's city (or an empty picker).
+            supplierLocations: f.supplierLocations?.mode === "include" && f.supplierLocations.includedStates?.length
+                ? f.supplierLocations
+                : addr?.city && addr?.state ? onlyIn(india, addr.state, addr.city) : emptyLocations(),
+        }));
+        setWhere("custom");
+    };
 
     // Counts for the footer line.
     useEffect(() => {
@@ -326,13 +390,23 @@ export default function SaveRfqSummary() {
                     ))}
                 </div>
 
-                {/* 5. Quotes from */}
-                <div className="qf-s" role="group" aria-label="Get quotes from sellers in">
+                {/* 5. Quotes from: city / state from the Deliver to address */}
+                <div className={`qf-s${bad("supplierLocations") ? " bad" : ""}`} role="group" aria-label="Get prices from sellers in">
                     <span>Quotes from</span>
-                    <button type="button" className="qf-c" aria-pressed={form.supplierScope !== "specific"} onClick={() => set("supplierScope", "any")}>Anywhere in India</button>
-                    <button type="button" className="qf-c" aria-pressed={form.supplierScope === "specific"} onClick={() => set("supplierScope", "specific")}>Choose places</button>
+                    {addr?.city && (
+                        <button type="button" className="qf-c" aria-pressed={where === "city"} onClick={() => setWhere("city")} title="Sellers in your city">
+                            {addr.city} only
+                        </button>
+                    )}
+                    {addr?.state && (
+                        <button type="button" className="qf-c" aria-pressed={where === "state"} onClick={() => setWhere("state")} title="Sellers anywhere in your state">
+                            {addr.state} only
+                        </button>
+                    )}
+                    <button type="button" className="qf-c" aria-pressed={where === "any"} onClick={() => setWhere("any")}>Anywhere in India</button>
+                    <button type="button" className="qf-c" aria-pressed={where === "custom"} onClick={pickCustom}>Choose places</button>
                 </div>
-                {form.supplierScope === "specific" && (
+                {where === "custom" && (
                     <div className={`qf-loc${bad("supplierLocations") ? " bad" : ""}`}>
                         <DispatchingLocationsPicker value={form.supplierLocations} onChange={(v) => set("supplierLocations", v)} />
                     </div>
@@ -340,7 +414,6 @@ export default function SaveRfqSummary() {
 
                 {/* 6. Deliver to: the same picker as the Home header */}
                 <div className={`qf-dt${placeBad ? " bad" : ""}`}>
-
                     <div><DeliverToBar /></div>
                 </div>
 
