@@ -12,7 +12,7 @@ import "../growSeller/grow-modules.css";
 // `exact`: only highlight on the exact path (Home lives at /buy, the parent of every other tab).
 export const SAVE_TABS = [
     { key: "dashboard", to: "/buy/dashboard", label: "Dashboard", Icon: LayoutGrid, a: "var(--bl, #1E78D6)", ai: "var(--bt, #0F63B5)", match: ["/buy/dashboard"] },
-    { key: "rfq", to: "/buy/rfq", label: "RFQ", Icon: Megaphone, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/buy/rfq"] },
+    // { key: "rfq", to: "/buy/rfq", label: "RFQ", Icon: Megaphone, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/buy/rfq"] },
     { key: "orders", to: "/buy/orders", label: "Orders", Icon: Receipt, a: "var(--gr, #22A06B)", ai: "var(--gt, #12794A)", match: ["/buy/orders"], badge: "orders" },
     { key: "cart", to: "/buy/cart", label: "Cart", Icon: ShoppingCart, a: "var(--go, #FFD60A)", c: "#06161C", ai: "#9A7400", match: ["/buy/cart"], badge: "cart" },
     { key: "chat", to: "/buy/chat", label: "Chat", Icon: MessageSquare, a: "var(--bl, #1E78D6)", ai: "var(--bt, #0F63B5)", match: ["/buy/chat"], badge: "chat" },

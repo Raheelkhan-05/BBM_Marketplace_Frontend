@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-    Send, ArrowRight, Upload, Share2, Pencil, XCircle, Search, X, ShoppingCart, Package, ChevronRight,
+    Send, ArrowRight, Upload, ArrowLeft, Share2, Pencil, XCircle, Search, X, ShoppingCart, Package, ChevronRight,
     ChevronDown, Info, ExternalLink, MapPin, Clock, Truck,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -412,6 +412,13 @@ function SaveHomePageInner() {
     };
     const startPost = () => setWizard({ mode: "create", initial: null });
 
+    // Back to the Buy page. Uses browser history when the buyer came from there (keeps their scroll position),
+    // otherwise (opened by link or refresh) goes straight to /buy.
+    const goBack = () => {
+        if (window.history.state?.idx > 0) nav(-1);
+        else nav("/buy");
+    };
+
     const openPage = (item) => nav(enquiryPath(item.id), { state: { enquiry: item } });
     const showInfo = (item) => { setInfoId(item.id); setInfoSnap(item); };
     const editItem = (item) => { setInfoId(null); setWizard({ mode: "edit", initial: item }); };
@@ -429,10 +436,21 @@ function SaveHomePageInner() {
 
     return (
         <div className="sh-w">
-            <div className="sh-sec" ref={listRef}>
-                <div>
-                    <h2>My purchase price list</h2>
-                    <p className="sh-sub" style={{ marginTop: 4 }}>Everything you have asked suppliers to price.</p>
+            <div className="sh-sec" ref={listRef} style={{ marginTop: 18 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
+                    <button
+                        type="button"
+                        onClick={goBack}
+                        aria-label="Go back to Buy"
+                        className="sh-ic"
+                        style={{ flexShrink: 0, marginTop: 2 }}
+                    >
+                        <ArrowLeft size={20} strokeWidth={2.4} />
+                    </button>
+                    <div style={{ minWidth: 0 }}>
+                        <h2>My purchase price list</h2>
+                        <p className="sh-sub" style={{ marginTop: 4 }}>Everything you have asked suppliers to price.</p>
+                    </div>
                 </div>
                 {!loading && !error && <span className="sh-cntp">{total} item{total === 1 ? "" : "s"}</span>}
             </div>
