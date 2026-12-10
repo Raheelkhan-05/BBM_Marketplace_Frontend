@@ -164,6 +164,7 @@ import { track } from "../../lib/analytics.js";
 // import HomeCartButton from "./HomeCartButton.jsx";
 import { useHomeFilters } from "../../context/HomeFiltersContext.jsx";
 import OfferActions from "./OfferActions.jsx";
+import NoResultsEnquiry from "./NoResultsEnquiry.jsx";
 
 import useBrandLogo from "../../hooks/useBrandLogo";
 
@@ -4551,20 +4552,17 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                     : pinnedNotice ? pinnedNotice
                         : items.length === 0 && loadError === "first" ? (
                             <FeedRetry message="Couldn't load products. Check your connection." onRetry={retryLoad} />
-                        ) : items.length === 0 ? (
-                            <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-                                <Package className="h-6 w-6" style={{ color: C.hair }} />
-                                <p className="text-[13px] font-bold" style={{ color: C.ink }}>
-                                    {groupId
-                                        ? "No variants are available right now"
-                                        : shopSlug
-                                            ? (q ? "No products from this store match" : "No products from this store are available to you")
-                                            : (q ? "No products match that search" : "No products here yet")}
-                                </p>
-                                <p className="max-w-[260px] text-[11.5px] font-medium leading-snug" style={{ color: C.muted }}>
-                                    {groupId ? "Go back to see all products." : q ? "Try a different search term." : shopSlug ? "Try a different category, or see all products." : "Try a different category."}
-                                </p>
-                            </div>
+                        ) : items.length === 0 || (q.trim() && !hasMore && displayItems.length === 0) ? (
+                            <NoResultsEnquiry
+                                query={q}
+                                canEnquire={!groupId && !pinnedOnly}
+                                title={groupId
+                                    ? "No variants are available right now"
+                                    : shopSlug
+                                        ? (q ? "No products from this store match" : "No products from this store are available to you")
+                                        : (q ? "No products match that search" : "No products here yet")}
+                                hint={groupId ? "Go back to see all products." : q ? "Try a different search term." : shopSlug ? "Try a different category, or see all products." : "Try a different category."}
+                            />
                         ) : (
                             <div style={{ opacity: loading ? 0.55 : 1, transition: "opacity 0.15s ease" }}>
                                 {sections.map((section, si) => (

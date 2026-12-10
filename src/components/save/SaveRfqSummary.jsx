@@ -24,7 +24,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { Send, Upload, ArrowRight, Camera, Loader2, Check, X, Search, Hourglass, Inbox, ChevronRight, ChevronDown, Globe } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -254,6 +254,19 @@ export default function SaveRfqSummary() {
     const whereBtnRef = useRef(null);
 
     const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+    // Prefill from /buy?product=... (Home search with no results).
+    const [searchParams, setSearchParams] = useSearchParams();
+    useEffect(() => {
+        const product = searchParams.get("product")?.trim();
+        if (!product) return;
+        setForm((f) => ({ ...f, productName: product }));
+        // Remove it from the URL so a refresh doesn't refill an enquiry already sent.
+        const next = new URLSearchParams(searchParams);
+        next.delete("product");
+        setSearchParams(next, { replace: true });
+        setTimeout(() => nameRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+    }, [searchParams, setSearchParams]);
 
     // Delivery always follows the address picked in the Deliver to picker (same one the Home header uses).
     useEffect(() => {
