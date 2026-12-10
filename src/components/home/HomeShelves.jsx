@@ -12,15 +12,34 @@
 // Order is decided by the server (catalog_home_sections); this component never re-sorts.
 // Product images sit on a white background in every shelf card.
 //
+// PRICE (seller's basis, shown as a quantity, "from" on its own line):
+// - The card's `price` is keyed to the seller's basis: per Pack, or per Master Pack when a master pack exists.
+// - We show ONLY that final price, labelled with how many units it covers, same labels as HomeProductFeed:
+//     1 pack = 10 Pc            ->  ₹120 /10 Pc
+//     1 master pack = 100 Pc    ->  ₹1,200 /100 Pc
+//     pack of 1 unit            ->  ₹12 /Pc
+//   Without a unit it reads "/Pack" or "/M Pack".
+// - Organic cards show a small "from" on its own line above the price; sponsored cards show an exact price, so no "from".
+// - The GST toggle (includeGst) switches incl./excl., exactly like the feed.
+// - Needs on each shelf item (from catalog_home_sections): price, gst_percent, master_pack_size, pack_size, unit.
+//   Fallbacks: lowest_price_pack_size / lowest_price_unit / units_per_master_pack.
+//
 // PIN / FOLLOW:
 // - Plain pin (same look + animation as the feed rows) at the TOP-RIGHT of the image; badges stay top-left.
 // - The pin is a SIBLING of the card's <Link> (a button inside a link is invalid and would open the product).
 // - State is NOT kept here: `isPinned(item)` / `onTogglePin(item)` come from HomeProductFeed
 //   (pinnedNow / handleToggleFollow), so shelf pins behave exactly like feed-row pins.
+//
+// AFTER DEAL OF THE DAY:
+// - `afterDeal` (a node, e.g. the "Shop Top Brands" card) is rendered right after the Deal of the Day shelf.
+//   If the server returned no Deal shelf, it is rendered first (top of the shelves). If there are no shelves
+//   at all, it is rendered on its own.
+import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import { Flame, Sparkles, Timer, Star } from "lucide-react";
 import { useHomeFilters } from "../../context/HomeFiltersContext.jsx";
 import { resizedImageUrl } from "../../utils/imageUrl";
+import { deriveDisplayPrices, hasOuterPack } from "../../shared/packUnits.js";
 import ShelfPinButton from "./ShelfPinButton.jsx";
 
 const SHELF_ICON = { deal: Flame, featured: Star, limited: Timer, new: Sparkles };
@@ -36,11 +55,50 @@ function reasonTone(reason) {
 
 const inr = (n) => (Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
-function priceInfo(item, includeGst) {
+const UNIT_SHORT = {
+    pieces: "Pc", piece: "Pc", kg: "Kg", grams: "G", gram: "G",
+    litres: "L", litre: "L", millilitres: "ml", millilitre: "ml",
+    dozen: "doz", tons: "T", ton: "T",
+};
+
+// "Litres" -> "L", "Pieces" -> "Pc", ... Unknown units are returned unchanged.
+function shortUnit(unit) {
+    if (!unit) return "";
+    return UNIT_SHORT[String(unit).trim().toLowerCase()] || String(unit);
+}
+
+// 10 -> "10", 1000 -> "1,000", 0.5 -> "0.5"
+function fmtQty(n) {
+    return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 3 });
+}
+
+// The ONE price to show: the seller's basis (master pack if one exists, otherwise pack),
+// with a label saying how many units that price covers ("10 Pc", "100 Pc", "Pc").
+function finalPrice(item, includeGst) {
+    const price = Number(item.price);
+    if (!(price > 0)) return null;
+
     const gst = Number(item.gst_percent) || 0;
-    const shown = includeGst ? Number(item.price) : Number(item.price) / (1 + gst / 100);
-    const basis = Number(item.master_pack_size) >= 1 ? "master pack" : "pack";
-    return { shown, basis };
+    const shown = includeGst ? price : price / (1 + gst / 100);
+
+    const packSize = item.pack_size ?? item.lowest_price_pack_size;
+    const masterPackSize = item.master_pack_size ?? item.units_per_master_pack;
+    const unit = item.unit ?? item.lowest_price_unit ?? null;
+
+    const { perPack, perMasterPack } = deriveDisplayPrices(shown, packSize, masterPackSize);
+    const outer = hasOuterPack(masterPackSize);
+    const packQty = Number(packSize) > 0 ? Number(packSize) : 1;
+    const masterQty = outer ? packQty * Number(masterPackSize) : null;
+
+    const value = outer ? perMasterPack : perPack;
+    const qty = outer ? masterQty : packQty;
+    const short = shortUnit(unit);
+
+    let label;
+    if (unit) label = qty === 1 ? short : `${fmtQty(qty)} ${short}`;
+    else label = outer ? "M Pack" : "Pack";
+
+    return { value: value != null ? value : shown, label };
 }
 
 const itemHref = (item) => `/brand-item/${encodeURIComponent(item.slug || item.id)}/sellers`;
@@ -50,7 +108,7 @@ const pinIdOf = (item) => item.brand_item_id ?? item.id;
 
 function Card({ item, includeGst, priority, deal: inDeal = false, isPinned, onTogglePin }) {
     const deal = inDeal && !!item.sponsored; // highlight only the paid card, not the organic ones beside it
-    const { shown, basis } = priceInfo(item, includeGst);
+    const fp = finalPrice(item, includeGst);
     const tone = reasonTone(item.reason);
 
     const pinTarget = { id: pinIdOf(item) };
@@ -63,7 +121,7 @@ function Card({ item, includeGst, priority, deal: inDeal = false, isPinned, onTo
             <Link
                 to={itemHref(item)}
                 rel={item.sponsored ? "sponsored" : undefined}
-                aria-label={`${item.name}${item.sponsored ? ", sponsored" : ""}. From ₹${inr(shown)} per ${basis}.`}
+                aria-label={`${item.name}${item.sponsored ? ", sponsored" : ""}.${fp ? ` From ₹${inr(fp.value)} per ${fp.label}.` : ""}`}
                 className={`group flex w-full flex-col overflow-hidden rounded-2xl border bg-white outline-none transition-shadow hover:shadow-md focus-visible:ring-2 ${deal ? "border-2 shadow-[0_8px_20px_-12px_rgba(222,50,7,.7)] focus-visible:ring-[#de3207]" : "focus-visible:ring-[#0B7285]"}`}
                 style={{ borderColor: deal ? "#de3207" : "rgba(20,27,34,.09)" }}
             >
@@ -95,10 +153,17 @@ function Card({ item, includeGst, priority, deal: inDeal = false, isPinned, onTo
                     {item.brand_name && <p className="truncate text-[11px] text-slate-500">{item.brand_name}</p>}
                     {item.sponsored && deal && <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#de3207]">Sponsored</span>}
                     <div className="mt-auto pt-1">
-                        <p className="text-[15px] font-extrabold leading-tight text-slate-900">
-                            {item.sponsored ? "" : "from "}₹{inr(shown)}
-                            <span className="text-[10px] font-semibold text-slate-500"> / {basis}</span>
-                        </p>
+                        {fp && (
+                            <>
+                                {!item.sponsored && (
+                                    <p className="text-[10px] font-semibold uppercase leading-tight tracking-wider text-slate-500">from</p>
+                                )}
+                                <p className="flex flex-wrap items-baseline gap-x-1 leading-tight">
+                                    <span className="whitespace-nowrap text-[15px] font-extrabold tabular-nums text-slate-900">₹{inr(fp.value)}</span>
+                                    <span className="whitespace-nowrap text-[10.5px] font-semibold tracking-wide text-slate-500">/{fp.label}</span>
+                                </p>
+                            </>
+                        )}
                         <p className="text-[10.5px] text-slate-500">
                             {includeGst ? "incl." : "excl."} GST{item.sponsored && item.shop_name ? ` · ${item.shop_name}` : ""}
                         </p>
@@ -164,20 +229,30 @@ function ShelfSkeleton() {
     );
 }
 
-export default function HomeShelves({ shelves, loading, isPinned, onTogglePin }) {
+export default function HomeShelves({ shelves, loading, isPinned, onTogglePin, afterDeal = null }) {
     const { includeGst } = useHomeFilters();
-    if (!shelves?.length) return loading ? <ShelfSkeleton /> : null; // shelves are an extra: never an error banner
+
+    // No shelves (yet): skeleton while loading, otherwise just the extra block (brands) if there is one.
+    if (!shelves?.length) return loading ? <ShelfSkeleton /> : (afterDeal || null);
+
+    // Right after the Deal of the Day shelf; with no Deal shelf, at the very top.
+    const dealIdx = shelves.findIndex((s) => s.key === "deal");
+    const insertAt = dealIdx >= 0 ? dealIdx + 1 : 0;
+
     return (
         <>
+            {insertAt === 0 && afterDeal}
             {shelves.map((s, i) => (
-                <Shelf
-                    key={s.key}
-                    shelf={s}
-                    includeGst={includeGst}
-                    first={i === 0}
-                    isPinned={isPinned}
-                    onTogglePin={onTogglePin}
-                />
+                <Fragment key={s.key}>
+                    <Shelf
+                        shelf={s}
+                        includeGst={includeGst}
+                        first={i === 0}
+                        isPinned={isPinned}
+                        onTogglePin={onTogglePin}
+                    />
+                    {insertAt === i + 1 && afterDeal}
+                </Fragment>
             ))}
         </>
     );

@@ -11,6 +11,9 @@
 // Seamless-experience features:
 //  - Coming back from a brand (browser back) restores the list AND scroll position instantly
 //    from an in-memory cache (keyed by viewer + category + search).
+//  - FRESHNESS: a cached list is only used for the instant first paint. The first page is then re-fetched
+//    in the background and any changed logo / product count is swapped in, so an updated brand logo
+//    never stays stale (the cache used to be trusted blindly for 5 minutes).
 //  - Search text lives in the URL (?q=), so it survives refresh / back / share.
 //  - While a new search loads, the old results stay visible (dimmed). A CATEGORY change clears
 //    the list instead, so brands of the previous category are never shown.
@@ -79,7 +82,10 @@ function BrandLogo({ src, name }) {
     const [loaded, setLoaded] = useState(false);
     const imgRef = useRef(null);
 
+    // A new logo URL (brand updated its logo) starts the load/failed state over.
     useEffect(() => {
+        setFailed(false);
+        setLoaded(false);
         const el = imgRef.current;
         if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
     }, [src]);
@@ -188,6 +194,7 @@ export default function BrandsPage() {
     const [scrolled, setScrolled] = useState(false);
 
     const abortRef = useRef(null);
+    const revalidateAbortRef = useRef(null);
     const seqRef = useRef(0);
     const listRef = useRef(initialCache?.brands ?? []);
     const qRef = useRef(initialQ);
@@ -258,6 +265,43 @@ export default function BrandsPage() {
             });
     }, [q, token, viewer, categoryId, subcategoryId, filterKey]);
 
+    // Background refresh for a list that was painted from the cache: re-fetch the first page and swap in any
+    // brand whose logo (or product count) changed. Never touches scroll position, loading state or list order.
+    const revalidate = useCallback(() => {
+        revalidateAbortRef.current?.abort();
+        const controller = new AbortController();
+        revalidateAbortRef.current = controller;
+        const forQ = q;
+        const forFilter = filterKey;
+
+        fetchBrandsPage({ q, limit: PAGE, offset: 0, categoryId, subcategoryId, signal: controller.signal, token })
+            .then((res) => {
+                if (!res?.success) return;
+                // The person searched / changed category meanwhile: this answer is for an older view.
+                if (qRef.current !== forQ || categoryRef.current !== forFilter) return;
+
+                const fresh = new Map((res.brands || []).map((b) => [b.brand_name.toLowerCase(), b]));
+                let changed = false;
+                const next = listRef.current.map((b) => {
+                    const f = fresh.get(b.brand_name.toLowerCase());
+                    if (!f) return b;
+                    if (f.brand_image !== b.brand_image || f.item_count !== b.item_count) {
+                        changed = true;
+                        return { ...b, ...f };
+                    }
+                    return b;
+                });
+                if (!changed) return;
+
+                listRef.current = next;
+                setBrands(next);
+                const k = cacheKey(viewerRef.current, forFilter, forQ);
+                const entry = listCache.get(k);
+                if (entry) listCache.set(k, { ...entry, brands: next, ts: Date.now() });
+            })
+            .catch(() => { /* the cached list stays; nothing to show for a failed refresh */ });
+    }, [q, token, categoryId, subcategoryId, filterKey]);
+
     // Search term or category changed (or first mount)
     useEffect(() => {
         const isFirst = firstRunRef.current;
@@ -282,7 +326,9 @@ export default function BrandsPage() {
             } else if (!isFirst) {
                 window.scrollTo({ top: 0 });
             }
-            return;
+            // Instant paint from cache, then make sure it is not stale (updated logos).
+            revalidate();
+            return () => revalidateAbortRef.current?.abort();
         }
 
         if (!isFirst) window.scrollTo({ top: 0 });
@@ -295,7 +341,7 @@ export default function BrandsPage() {
         load(0, false);
         return () => abortRef.current?.abort();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [q, filterKey, load]);
+    }, [q, filterKey, load, revalidate]);
 
     // Track scroll for restore + back-to-top; save position on leave
     useEffect(() => {

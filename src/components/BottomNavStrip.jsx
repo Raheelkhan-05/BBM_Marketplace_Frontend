@@ -4,16 +4,15 @@
 //
 // DOCK
 //   Mobile  (< md): a docked, full-width tab bar glued to the bottom edge (like a native app).
-//                   Five equal slots: Brands, Sellers, Sell, Buy, Console/Home. It stays visible
+//                   Four equal slots: Buy, Sell, Sellers, Console/Home. It stays visible
 //                   while the Console is open; the Console sheet sits directly above it.
 //   Desktop (md+) : the same floating pill with the comet ring as before. While the Console is
 //                   open the tiles collapse and only the X button remains.
-//   Sequence everywhere: [Brands] [Sellers] [Sell] [Buy] [Console | Home | Sign in].
+//   Sequence everywhere: [Sellers] [Buy] [Sell] [Console | Home | Sign in]  (see `tiles` below).
 //
-// BRANDS / SELLERS
-//   These are actions of the Home feed (FeedQuickActions). The dock navigates to
-//   /home?quick=brands or /home?quick=sellers; HomeProductFeed consumes that one-shot param
-//   (see the snippet in the chat reply) and runs its own onBrands / onMyShop handler.
+// BRANDS
+//   The Brands tile was removed from the dock. Brands now live on the Home page ("Shop Top Brands",
+//   right after Deal of the Day) and on /brands (reached through that section's "View all").
 //
 // CONSOLE = notifications list + Team + Sales (team admins only) + Helpline + Sign out.
 //   Mobile : a bottom sheet that rises from the top of the docked bar.
@@ -28,7 +27,7 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState, useCallback } fr
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { LayoutGrid, X, LogOut, Home, LogIn, Tag, Store } from "lucide-react";
+import { LayoutGrid, X, LogOut, Home, LogIn, Store } from "lucide-react";
 import EnquiryChatsPanel from "./team/EnquiryChatsPanel.jsx";
 import useChatUnread from "../hooks/useChatUnread.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -64,7 +63,6 @@ const DOCK_COLLAPSE = { duration: 0.22, ease: "easeOut" };
 const HIDE_WHEN_MENU_OPEN = [".gl .dock"];
 
 const FAB_THEME = {
-    brands: { bg: "#D8420F", fg: "#FFFFFF" },
     sellers: { bg: "#0F63B5", fg: "#FFFFFF" },
     grow: { bg: "#22A06B", fg: "#FFFFFF" },
     save: { bg: "#FFD60A", fg: "#06161C", tone: "#6B5200" },
@@ -77,13 +75,11 @@ const svgBase = { viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", str
 const GrowIcon = () => <svg {...svgBase}><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>;
 const SaveIcon = () => <span style={{ font: "900 1.5rem 'Figtree', system-ui, sans-serif", lineHeight: 1 }}>₹</span>;
 const HomeIcon = ({ size = 22 }) => <Home size={size} strokeWidth={1.8} aria-hidden="true" />;
-const BrandsIcon = ({ size = 20 }) => <Tag size={size} strokeWidth={2.3} aria-hidden="true" />;
 const SellersIcon = ({ size = 20 }) => <Store size={size} strokeWidth={2.3} aria-hidden="true" />;
 
 // Labels shown under each dock circle live here, change them in one place.
-// `quick` tiles open a Home feed view (see header comment); the others are plain routes.
+// `quick` tiles open a Home feed view; the others are plain routes.
 const TILES = {
-    brands: { key: "brands", label: "Brands", Icon: BrandsIcon, to: "/brands", theme: FAB_THEME.brands },
     sellers: { key: "sellers", label: "Sellers", Icon: SellersIcon, to: "/sellers", theme: FAB_THEME.sellers },
     grow: { key: "grow", label: "Sell", Icon: GrowIcon, to: "/sell", theme: FAB_THEME.grow },
     save: { key: "save", label: "Buy", Icon: SaveIcon, to: "/buy", theme: FAB_THEME.save, raised: true }, // bigger + ping ring on desktop
@@ -472,15 +468,12 @@ export default function BottomNavStrip({ onOpenRfq }) {
         pathname.startsWith("/brand/") ||
         pathname.startsWith("/seller/");
 
-    // Last dock slot: Console (or Sign in for guests) on the home pages only, Home everywhere else.
-
-    const inBrands = pathname === "/brands" || pathname.startsWith("/brands/") || pathname.startsWith("/brand/");
     const inSellers = pathname === "/sellers" || pathname.startsWith("/sellers/") || pathname.startsWith("/seller/");
 
     // Last dock slot: Console (or Sign in for guests) on the home pages only, Home everywhere else.
     // The pinned view (/home?pinned=1) shows Home too.
     const lastSlot = isHomePage ? (effectiveLoggedIn ? "console" : "login") : "home";
-    const activeKey = inBrands ? "brands" : inSellers ? "sellers" : inGrow ? "grow" : inSave ? "save" : null;
+    const activeKey = inSellers ? "sellers" : inGrow ? "grow" : inSave ? "save" : null;
 
     const shopName = profile?.shop_slug ? formatShopName(profile.shop_slug) : "BBM";
     const tileGap = isDesktop ? 8 : 0;
@@ -496,8 +489,8 @@ export default function BottomNavStrip({ onOpenRfq }) {
     // Ready sellers go straight to their dashboard; everyone else goes to the Grow start page.
     const growTo = effectiveLoggedIn && isSellerReady(profile, token) ? "/sell/dashboard" : "/sell";
 
-    // Always the same four tiles, in the same order: Brands, Sellers, Sell, Buy.
-    const tiles = [TILES.brands, TILES.sellers, TILES.save, TILES.grow].map((t) => ({
+    // Always the same three tiles, in the same order: Sellers, Buy, Sell.
+    const tiles = [TILES.sellers, TILES.save, TILES.grow].map((t) => ({
         ...t,
         to: t.key === "grow" ? growTo : t.to,
         size: isDesktop ? (t.raised ? DESKTOP_SIZE_RAISED : DESKTOP_SIZE) : MOBILE_SIZE,
@@ -708,9 +701,10 @@ export default function BottomNavStrip({ onOpenRfq }) {
                         }
                         style={pillStyle}
                     >
-                        {/* Tiles group: collapses to 0 width (and 0 gap) while the Console is open (desktop only) */}
+                        {/* Tiles group: collapses to 0 width (and 0 gap) while the Console is open (desktop only).
+                            Mobile: 3 tiles share flex-[3]; the last slot is flex-1, so all 4 slots are equal. */}
                         <motion.div
-                            className={`relative ${isDesktop ? "" : "min-w-0 flex-[4]"}`}
+                            className={`relative ${isDesktop ? "" : "min-w-0 flex-[3]"}`}
                             initial={false}
                             animate={
                                 isDesktop

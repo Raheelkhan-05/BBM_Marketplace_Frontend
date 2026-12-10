@@ -3012,10 +3012,10 @@ function GroupRow({ item, idx, includeGst, isLoggedIn, animateEntrance, onOpen, 
                             {title}
                         </p>
                         {/* {(categoryLabel || subcategoryLabel) && (
-                            <p className="mt-0.5 truncate text-[10.5px] font-medium tracking-wide" style={{ color: C.muted }}>
-                                {categoryLabel ? `${categoryLabel} · ` : ""}{subcategoryLabel}
-                            </p>
-                        )} */}
+                                <p className="mt-0.5 truncate text-[10.5px] font-medium tracking-wide" style={{ color: C.muted }}>
+                                    {categoryLabel ? `${categoryLabel} · ` : ""}{subcategoryLabel}
+                                </p>
+                            )} */}
                         <span
                             className="mt-1.5 inline-flex w-fit items-center rounded-full px-2 py-[3px] text-[10.5px] font-extrabold tracking-wide"
                             style={{ background: "#fff", color: C.brandInk, border: `1px solid ${C.brandHair}` }}
@@ -3112,14 +3112,14 @@ function PinnedViewStrip({ count, onClose, gst = null }) {
             </div>
             {gst}
             {/* <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close pinned products"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-white transition hover:bg-black/[0.04] active:scale-95"
-                style={{ borderColor: PIN.hair }}
-            >
-                <X className="h-4 w-4" style={{ color: PIN.color }} strokeWidth={2.6} />
-            </button> */}
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close pinned products"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-white transition hover:bg-black/[0.04] active:scale-95"
+                    style={{ borderColor: PIN.hair }}
+                >
+                    <X className="h-4 w-4" style={{ color: PIN.color }} strokeWidth={2.6} />
+                </button> */}
         </div>
     );
 }
@@ -4425,13 +4425,13 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
         <>
             <Seo {...seo} path={seoPath} noindex={thin} />
             {/* {!shopSlug && (
-                <FeedQuickActions
-                    active={activeTile}
-                    brandLabel={brandName}
-                    onBrands={handleBrands}
-                    onMyShop={handleSellers}
-                />
-            )} */}
+                    <FeedQuickActions
+                        active={activeTile}
+                        brandLabel={brandName}
+                        onBrands={handleBrands}
+                        onMyShop={handleSellers}
+                    />
+                )} */}
             <div
                 ref={stickyRef}
                 className={`sticky z-30 -mx-3 bg-white px-3 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 ${hasStickyContent ? "border-b pb-1" : ""}`}
@@ -4476,15 +4476,15 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                 )}
 
                 {/* {shopSlug && fromSellers && (
-                    <ActiveViewStrip
-                        variant="seller"
-                        label={myShopActive ? "Your shop" : "Seller"}
-                        name={shopInfo?.display_name || shopSlug}
-                        changeTo="/sellers"
-                        onClear={clearShop}
-                        clearLabel="Clear seller"
-                    />
-                )} */}
+                        <ActiveViewStrip
+                            variant="seller"
+                            label={myShopActive ? "Your shop" : "Seller"}
+                            name={shopInfo?.display_name || shopSlug}
+                            changeTo="/sellers"
+                            onClear={clearShop}
+                            clearLabel="Clear seller"
+                        />
+                    )} */}
                 {groupId && (
                     <GroupViewStrip
                         name={groupInfo?.name || location.state?.groupName || "Variants"}
@@ -4513,9 +4513,9 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                 </div>
             )}
             {/* MOBILE FULL-WIDTH LAYOUT: on phones this wrapper bleeds edge-to-edge
-                (-mx-3 cancels a parent's assumed px-3 padding; tweak to match your
-                actual page padding) — no rounded corners, so it never reads as a "card".
-                The rounded look returns from sm: and up. */}
+                    (-mx-3 cancels a parent's assumed px-3 padding; tweak to match your
+                    actual page padding) — no rounded corners, so it never reads as a "card".
+                    The rounded look returns from sm: and up. */}
             <div
                 className="-mx-3 bg-white sm:mx-0 sm:rounded-2xl"
                 ref={listWrapRef}
