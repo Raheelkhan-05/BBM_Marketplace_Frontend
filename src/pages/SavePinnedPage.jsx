@@ -59,11 +59,11 @@ function BuyTabs() {
 
     return (
         <section ref={ref} className="mt-4 scroll-mt-28">
-            <div role="tablist" aria-label="Your products" className="relative grid grid-cols-2 gap-1 rounded-t-2xl bg-[#EEF3F5] p-1">
+            <div role="tablist" aria-label="Your products" className="relative grid grid-cols-2 overflow-hidden rounded-t-xl bg-[#EEF3F5]">
                 {/* One highlight that slides between the tabs and moves its rounded corner with it. */}
                 <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-6px)] bg-[#1E78D6] shadow-md transition-[transform,border-radius] duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${pinned ? "translate-x-[calc(100%+4px)] rounded-tl-none rounded-tr-xl" : "translate-x-0 rounded-tl-xl rounded-tr-none"}`}
+                    className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-[#1E78D6] transition-[transform,border-radius] duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${pinned ? "translate-x-full rounded-tl-none rounded-tr-xl" : "translate-x-0 rounded-tl-xl rounded-tr-none"}`}
                 />
                 {TABS.map(({ id, label, Icon }) => {
                     const on = active === id;
@@ -74,7 +74,7 @@ function BuyTabs() {
                             role="tab"
                             aria-selected={on}
                             onClick={() => select(id)}
-                            className={`relative flex h-11 min-w-0 items-center justify-center rounded-t-xl text-[13.5px] font-extrabold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#08222B]/40 ${on ? "text-white" : "text-[#52686F]"}`}
+                            className={`relative flex h-12 min-w-0 items-center justify-center px-2 text-[13.5px] font-extrabold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#08222B]/40 ${on ? "text-white" : "text-[#52686F]"}`}
                         >
                             <span className="flex min-w-0 items-center gap-1.5">
                                 <Icon className="h-4 w-4 shrink-0" strokeWidth={2.4} />
