@@ -19,7 +19,7 @@ export const SAVE_TABS = [
     { key: "transport", to: "/buy/transport", label: "Transport", Icon: Truck, a: "var(--tt, #0D6E7E)", ai: "var(--tt, #0D6E7E)", match: ["/buy/transport"] },
     { key: "credit", to: "/buy/credit", label: "Credit", Icon: HandCoins, a: "var(--gr, #22A06B)", ai: "var(--gt, #12794A)", match: ["/buy/credit"] },
     // Explore leaves the Buy area and opens the marketplace Home page.
-    { key: "explore", to: "/home", label: "Explore", Icon: Compass, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: [] },
+    // { key: "explore", to: "/home", label: "Explore", Icon: Compass, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: [] },
 ];
 
 const NEUTRAL = { label: "Menu", Icon: LayoutGrid, a: "var(--bl, #1E78D6)", ai: "var(--bt, #0F63B5)" };
@@ -223,7 +223,7 @@ export default function SaveTabs() {
 
                 <div className="gn-gridwrap">
                     <div className="gn-clip">
-                        <div ref={tilesRef} id="gn-tiles" className="gn-tiles">
+                        <div ref={tilesRef} id="gn-tiles" className="gn-tiles-sv">
                             {SAVE_TABS.map((t) => {
                                 const active = current === t;
                                 const n = t.badge ? counts[t.badge] || 0 : 0;

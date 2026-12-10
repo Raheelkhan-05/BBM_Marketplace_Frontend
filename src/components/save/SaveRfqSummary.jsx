@@ -433,7 +433,7 @@ export default function SaveRfqSummary() {
                         <div>
                             <h2 id="buy-rfq-title" className="qf-h1">Get the best price</h2>
                         </div>
-                        <Link className="qf-browse" to={MENU_ROUTES.home}>Browse<ArrowRight size={14} strokeWidth={2.4} /></Link>
+                        {/* <Link className="qf-browse" to={MENU_ROUTES.home}>Browse<ArrowRight size={14} strokeWidth={2.4} /></Link> */}
                     </div>
                     <div className="qf-top">
                         <div>

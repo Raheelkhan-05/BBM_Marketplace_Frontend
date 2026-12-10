@@ -2790,6 +2790,12 @@ button.gc-sech {
     gap: 8px 6px;
 }
 
+.gk.gn .gn-tiles-sv {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 8px 6px;
+}
+
 .gk.gn .gn-tab {
     min-width: 0;
 }
@@ -2804,7 +2810,7 @@ button.gc-sech {
 
 @media (min-width: 900px) {
     .gk.gn .gn-tiles {
-        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
         gap: 8px;
     }
 }
