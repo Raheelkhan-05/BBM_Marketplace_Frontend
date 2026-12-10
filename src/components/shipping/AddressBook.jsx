@@ -362,6 +362,38 @@ function AddressForm({ value, onField, onCancel, onSave, showCancel, saving, err
     );
 }
 
+const TILE = "flex h-[56px] w-full items-center gap-2 rounded-xl border border-[#E3E8EE] bg-white px-2.5 text-left transition-colors hover:border-[#C9D2DB] disabled:opacity-60";
+
+
+function TileAddress({ address, onClick, disabled }) {
+    return (
+        <button type="button" onClick={onClick} disabled={disabled} className={TILE}
+            aria-label={`Delivering to ${address.pincode}. Change delivery address`}>
+            <MapPin className="h-[20px] w-[20px] shrink-0" style={{ color: "#0E7C86" }} strokeWidth={2} />
+            <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[11px] font-medium leading-[14px]" style={{ color: C.muted }}>Deliver to</span>
+                <span className="text-[14px] font-extrabold leading-[18px] tabular-nums" style={{ color: C.ink }}>{address.pincode}</span>
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0" style={{ color: C.muted }} strokeWidth={2.4} />
+        </button>
+    );
+}
+
+function TileEmpty({ onClick, disabled }) {
+    return (
+        <button type="button" onClick={onClick} disabled={disabled} className={`${TILE} border-dashed`}>
+            <MapPin className="h-[20px] w-[20px] shrink-0" style={{ color: "#0E7C86" }} strokeWidth={2} />
+            <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[11px] font-medium leading-[14px]" style={{ color: C.muted }}>Deliver to</span>
+                <span className="text-[14px] font-extrabold leading-[18px]" style={{ color: "#0E7C86" }}>Add address</span>
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0" style={{ color: C.muted }} strokeWidth={2.4} />
+        </button>
+    );
+}
+
+const TileSkeleton = () => <span className="block h-[46px] w-full animate-pulse rounded-xl" style={{ background: C.hairSoft }} />;
+
 const AddressBook = forwardRef(function AddressBook({ onChange, disabled, variant = "card" }, ref) {
     const { addresses, selectedAddress, loading, seeding, shopName, selectAddress, saveAddress } = useBuyerAddress();
 
@@ -431,7 +463,12 @@ const AddressBook = forwardRef(function AddressBook({ onChange, disabled, varian
 
     return (
         <div className="flex flex-col gap-2.5">
-            {variant === "compact" ? (
+            {variant === "tile" ? (
+                busy ? <TileSkeleton />
+                    : selectedAddress
+                        ? <TileAddress address={selectedAddress} onClick={openChangeModal} disabled={disabled} />
+                        : <TileEmpty onClick={openChangeModal} disabled={disabled} />
+            ) : variant === "compact" ? (
                 busy ? <CompactSkeleton />
                     : selectedAddress
                         ? <CompactAddressPill address={selectedAddress} onClick={openChangeModal} disabled={disabled} />

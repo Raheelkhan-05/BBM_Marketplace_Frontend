@@ -3,25 +3,28 @@
 // without opening the 4-step wizard. Same backend and rules as SavePostWizard:
 // createRfq + validateRfqForm + toPayload, one quantity (packSize "1"), recurringQuantity = quantity.
 //
-// Rows (kept tight so the whole card stays about the height of the old tiles + buttons):
-//   1. Product name ............................. [photo]
-//   2. Specifications (optional) ................ [Similar OK]
-//   3. [Unit]  [Total quantity]
-//   4. How often:  One-time | Weekly | Monthly ...           (scrolls sideways)
-//   5. Quotes from: My city | My state | Anywhere in India | Choose places
-//      (city and state come from the Deliver to address; "Choose places" opens the location picker)
-//   6. Deliver to: the same address picker as the Home header (AddressBook compact, via DeliverToBar)
-//   7. [ Get prices ]
+// Layout (matches Get_Best_Price_Redesign.html):
+//   Header ..... "Get the best price" + subtitle ............ [Browse ->]
+//   Card:
+//     1. Product name (search icon) ......................... [camera: photo]
+//     2. Specifications (optional)
+//     3. [Quantity | Unit ▾] ................................ [Similar OK switch]
+//     4. How often: segmented  Once | Weekly | Monthly ...   (scrolls sideways if long)
+//     5. [Deliver to 360003 ▾] [Quotes from All India ▾]
+//        - Deliver to = the shared address picker (AddressBook variant="tile", via DeliverToBar)
+//        - Quotes from = menu: My city / My state / Anywhere in India / Choose places
+//     6. [ Get prices ]
+//   Status strip: Waiting | Received (both open /buy/rfq)
+//   [ Upload bulk requirements ]
 //
 // Payment is always "advance" and is not shown. The delivery fields always follow the address picked in
 // the Deliver to picker (BuyerAddressContext), so there is one way to set the address across the app.
-//   then a slim line: counts (waiting / received) · Add many at once · Browse
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { Send, Upload, ArrowRight, ImagePlus, Loader2, Check, X, Search, Hourglass, Inbox, ChevronRight } from "lucide-react";
+import { Send, Upload, ArrowRight, Camera, Loader2, Check, X, Search, Hourglass, Inbox, ChevronRight, ChevronDown, Globe } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useBuyerAddress } from "../../context/BuyerAddressContext.jsx";
 import useRfqLive from "../../hooks/useRfqLive.js";
@@ -84,67 +87,130 @@ const emptyLocations = () => {
     const v = EMPTY_RFQ_FORM.supplierLocations;
     return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
 };
+// Short text for the "Quotes from" tile when the buyer used "Choose places".
+const customSummary = (v) => {
+    if (!v || typeof v !== "object") return "Choose places";
+    if (v.mode === "include") {
+        const n = v.includedStates?.length || 0;
+        return n ? `${n} state${n === 1 ? "" : "s"}` : "Choose places";
+    }
+    const n = v.excludedStates?.length || 0;
+    return n ? `India except ${n}` : "All India";
+};
 
 const DELIVERY_KEYS = ["deliveryPincode", "deliveryCity", "deliveryState"];
-const ORDER = ["productName", "unit", "quantity", "recurringFrequency", "supplierLocations", ...DELIVERY_KEYS];
+// Same top-to-bottom order as the form, so the first error shown is the first field the buyer sees.
+const ORDER = ["productName", "quantity", "unit", "recurringFrequency", "supplierLocations", ...DELIVERY_KEYS];
 const EMPTY = () => ({ ...EMPTY_RFQ_FORM, packSize: "1", consumptionType: "one_time", paymentTerms: ADVANCE, supplierScope: "any", supplierLocations: emptyLocations() });
 
+// Colours come from the page palette (--ink, --bl, --or, --go, ...) with the same values as fallbacks.
 const CSS = `
-.sv .qf{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:20px;background:#fff;box-shadow:0 10px 26px -20px rgba(8,34,43,.45)}
+.sv .qf-wrap{--q-ink:var(--ink,#08222B);--q-mute:var(--mute,#52686F);--q-line:var(--line,#DCE6E9);--q-s2:var(--s2,#F2F7F8);--q-or:var(--or,#F4511E);--q-bl:var(--bl,#1E78D6);--q-gr:var(--gr,#22A06B);--q-go:var(--go,#FFD60A);--q-ot:var(--ot,#C23A0B);--q-bt:var(--bt,#0F63B5);--q-gt:var(--gt,#12794A);--q-tt:var(--tt,#0D6E7E);--q-ga:var(--ga,rgba(244,81,30,.10));--q-gb:var(--gb,rgba(30,120,214,.13));
+  display:flex;flex-direction:column;gap:12px;margin-top:14px;color:var(--q-ink);font-family:var(--f,'Plus Jakarta Sans',system-ui,sans-serif);-webkit-font-smoothing:antialiased}
+.sv .qf-wrap ::placeholder{color:#7C9096;font-weight:500}
+/* Hero */
+.sv .qf-hero{position:relative;overflow:hidden;padding:18px 16px 56px;border-radius:24px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(30,120,214,.55),transparent 55%),radial-gradient(80% 70% at 0% 100%,rgba(255,214,10,.20),transparent 60%),linear-gradient(140deg,var(--q-ink),#0B3A47 60%,var(--q-tt))}
+.sv .qf-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.sv .qf-h1{margin:0;font-size:30px;line-height:32px;font-weight:800;letter-spacing:-.6px}
+.sv .qf-sub{margin:4px 0 0;font-size:13.5px;line-height:20px;font-weight:500;color:rgba(255,255,255,.78)}
+.sv .qf-browse{flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;backdrop-filter:blur(6px);transition:background .15s}
+.sv .qf-browse:hover{background:rgba(255,255,255,.22);color:#fff}
+.sv .qf-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:16px 0 0;padding:0;list-style:none}
+.sv .qf-steps li{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;color:rgba(255,255,255,.92);white-space:nowrap}
+.sv .qf-steps li + li::before{content:"";width:14px;height:1.5px;margin-right:2px;background:rgba(255,255,255,.35)}
+.sv .qf-steps i{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--q-go);color:var(--q-ink);font-style:normal;font-size:11px;font-weight:800}
+/* Card */
+.sv .qf{position:relative;z-index:1;margin:-36px 10px 0;display:flex;flex-direction:column;gap:14px;padding:18px 14px 14px;border:1px solid var(--q-line);border-radius:22px;background:#fff;box-shadow:0 18px 40px -18px rgba(8,34,43,.45),0 4px 12px -6px rgba(8,34,43,.18)}
+.sv .qf::before{content:"";position:absolute;left:20px;right:20px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,var(--q-or),var(--q-go),var(--q-bl))}
+.sv .qf-g{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sv .qf-lb{margin:0 0 -2px 2px;font-size:15px;line-height:16px;font-weight:700;color:var(--q-mute)}
 .sv .qf-r{display:flex;gap:8px;align-items:stretch;min-width:0}
-.sv .qf-r + .qf-r,.sv .qf-r + .qf-s,.sv .qf-s + .qf-r,.sv .qf-s + .qf-s{margin-top:8px}
-.sv .qf-i{flex:1;min-width:0;height:42px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:#F7FAFB;font:600 .92rem var(--f);color:inherit;outline:none;transition:border-color .15s,background .15s}
-.sv .qf-i::placeholder{color:var(--mute);font-weight:500}
-.sv .qf-i:focus{border-color:var(--bl);background:#fff}
-.sv .qf-i[aria-invalid="true"]{border-color:#D93025;background:#FFF5F4}
-.sv select.qf-i{appearance:none;padding-right:26px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 15px) 18px,calc(100% - 10px) 18px;background-size:5px 5px;background-repeat:no-repeat}
-.sv .qf-unit{flex:0 0 38%}
-.sv .qf-ph{position:relative;flex:none;width:42px;height:42px;display:grid;place-items:center;border:1.5px dashed var(--line);border-radius:12px;background:#F7FAFB;background-size:cover;background-position:center;color:var(--mute);cursor:pointer}
-.sv .qf-ph:focus-within{outline:3px solid color-mix(in srgb,var(--bl) 45%,transparent)}
-.sv .qf-ph.has{border-style:solid}
-.sv .qf-ph em{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--bl,#1E78D6);color:#fff;font:800 10px/18px var(--f);font-style:normal;text-align:center}
-.sv .qf-phx{position:absolute;left:-6px;top:-6px;width:18px;height:18px;display:grid;place-items:center;border:0;border-radius:50%;background:#141B22;color:#fff;cursor:pointer}
-.sv .qf-eq{flex:none;display:flex;align-items:center;gap:6px;height:42px;padding:0 10px;border:1.5px solid var(--line);border-radius:12px;background:#F7FAFB;font:700 .8rem var(--f);color:inherit;white-space:nowrap;cursor:pointer}
-.sv .qf-eq i{width:18px;height:18px;display:grid;place-items:center;border:1.5px solid var(--mute);border-radius:5px;color:#fff}
-.sv .qf-eq[aria-checked="true"]{border-color:var(--gr,#22A06B);background:color-mix(in srgb,var(--gr,#22A06B) 10%,#fff)}
-.sv .qf-eq[aria-checked="true"] i{border-color:var(--gr,#22A06B);background:var(--gr,#22A06B)}
-.sv .qf-s{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.sv .qf-s::-webkit-scrollbar{display:none}
-.sv .qf-s > span{flex:none;color:var(--mute);font:700 .78rem var(--f);margin-right:2px}
-.sv .qf-c{flex:none;height:32px;padding:0 11px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:700 .8rem var(--f);color:inherit;white-space:nowrap;cursor:pointer}
-.sv .qf-c[aria-pressed="true"]{border-color:var(--bl,#1E78D6);background:var(--bl,#1E78D6);color:#fff}
-.sv .qf-s.bad .qf-c{border-color:#F2B8B5}
-.sv .qf-loc{margin-top:8px;padding:8px;border:1.5px solid var(--line);border-radius:12px;background:#F7FAFB}
-.sv .qf-loc.bad{border-color:#D93025;background:#FFF5F4}
-.sv .qf-dt{display:flex;align-items:center;gap:8px;min-width:0;margin-top:5px;margin-left:-3px;border-radius:12px;background:#F7FAFB}
-.sv .qf-dt.bad{border-color:#D93025;background:#FFF5F4}
-.sv .qf-dt > span{flex:none;color:var(--mute);font:700 .78rem var(--f)}
-.sv .qf-dt > div{min-width:0;flex:1}
-.sv .qf-go{width:100%;height:46px;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;background:linear-gradient(135deg,#FFD60A,#FFB703);color:#06161C;font:800 .98rem var(--f);cursor:pointer;box-shadow:0 8px 18px -10px rgba(255,183,3,.9)}
+/* Inputs */
+.sv .qf-field,.sv .qf-in,.sv .qf-qty{border:1.5px solid var(--q-line);background:var(--q-s2);transition:border-color .15s,background .15s,box-shadow .15s}
+.sv .qf-field{display:flex;align-items:center;gap:10px;min-width:0;height:54px;padding:0 8px 0 14px;border-radius:14px}
+.sv .qf-field > svg{flex:none;color:var(--q-bt)}
+.sv .qf-field input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;outline:none;font-family:inherit;font-size:16px;font-weight:700;color:inherit}
+.sv .qf-in{width:100%;min-width:0;height:46px;box-sizing:border-box;padding:0 14px;border-radius:14px;outline:none;font-family:inherit;font-size:14.5px;font-weight:600;color:inherit}
+.sv .qf-qty{flex:1;min-width:0;display:flex;align-items:center;height:48px;border-radius:14px;overflow:hidden}
+.sv .qf-qty input{flex:1;min-width:0;height:100%;padding:0 14px;border:0;background:transparent;outline:none;font-family:inherit;font-size:16px;font-weight:700;color:inherit;font-variant-numeric:tabular-nums}
+.sv .qf-unit{position:relative;flex:none;width:100px;height:100%;border-left:1.5px solid var(--q-line);background:rgba(255,255,255,.7)}
+.sv .qf-unit select{appearance:none;-webkit-appearance:none;width:100%;height:100%;padding:0 28px 0 12px;border:0;background:transparent;outline:none;font-family:inherit;font-size:13.5px;font-weight:800;color:var(--q-bt);text-overflow:ellipsis;cursor:pointer}
+.sv .qf-unit svg{position:absolute;right:10px;top:50%;margin-top:-7px;pointer-events:none;color:var(--q-bt)}
+.sv .qf-field:focus-within,.sv .qf-in:focus,.sv .qf-qty:focus-within{border-color:var(--q-bl);background:#fff;box-shadow:0 0 0 4px var(--q-gb)}
+.sv .qf-field[data-bad="true"],.sv .qf-qty[data-bad="true"],.sv .qf-in[aria-invalid="true"]{border-color:var(--q-ot);background:#fff;box-shadow:0 0 0 4px var(--q-ga)}
+/* Photo */
+.sv .qf-ph{position:relative;flex:none;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--q-line);border-radius:11px;background:#fff center/cover no-repeat;color:var(--q-bt);box-shadow:0 2px 6px -2px rgba(8,34,43,.25);cursor:pointer;transition:background-color .15s}
+.sv .qf-ph:hover{background-color:var(--q-gb)}
+.sv .qf-ph:focus-within{outline:3px solid color-mix(in srgb,var(--q-bl) 45%,transparent);outline-offset:1px}
+.sv .qf-ph em{position:absolute;right:-6px;top:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--q-or);color:#fff;font-style:normal;font-size:10px;font-weight:800;line-height:17px;text-align:center}
+.sv .qf-phx{position:absolute;left:-6px;top:-6px;width:18px;height:18px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--q-ink);color:#fff;cursor:pointer}
+.sv .qf-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Similar OK switch */
+.sv .qf-sim{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border:1.5px solid var(--q-line);border-radius:14px;background:#fff;font-family:inherit;font-size:13px;font-weight:700;white-space:nowrap;color:var(--q-mute);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.sv .qf-sim[aria-checked="true"]{background:color-mix(in srgb,var(--q-gr) 11%,#fff);border-color:color-mix(in srgb,var(--q-gr) 55%,#fff);color:var(--q-gt)}
+.sv .qf-sw{position:relative;width:30px;height:18px;border-radius:999px;background:#C5D3D7;transition:background .15s}
+.sv .qf-sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(8,34,43,.3);transition:transform .15s}
+.sv .qf-sim[aria-checked="true"] .qf-sw{background:var(--q-gr)}
+.sv .qf-sim[aria-checked="true"] .qf-sw::after{transform:translateX(12px)}
+/* How often */
+.sv .qf-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:3px;padding:4px;border:1.5px solid var(--q-line);border-radius:14px;background:var(--q-s2);overflow-x:auto;scrollbar-width:none}
+.sv .qf-seg::-webkit-scrollbar{display:none}
+.sv .qf-seg.bad{border-color:var(--q-ot);box-shadow:0 0 0 4px var(--q-ga)}
+.sv .qf-seg button{height:38px;padding:0 12px;border:0;border-radius:10px;background:transparent;font-family:inherit;font-size:13px;font-weight:700;white-space:nowrap;color:var(--q-mute);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.sv .qf-seg button:hover{color:var(--q-ink)}
+.sv .qf-seg button[aria-pressed="true"]{background:linear-gradient(180deg,var(--q-bl),var(--q-bl));color:#fff;box-shadow:0 6px 12px -4px rgba(30,120,214,.6)}
+/* Deliver to + Quotes from */
+.sv .qf-tiles{position:relative;display:flex;gap:8px}
+.sv .qf-slot{flex:1;min-width:0}
+.sv .qf-slot:empty{display:none}
+.sv .qf-tile{width:100%;height:56px;display:flex;align-items:center;gap:10px;padding:0 10px;border:1.5px solid var(--q-line);border-radius:14px;background:#fff;text-align:left;font-family:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.sv .qf-tile:hover,.sv .qf-tile[aria-expanded="true"]{border-color:var(--q-bl);box-shadow:0 0 0 4px var(--q-gb)}
+.sv .qf-tile > span{flex:1;min-width:0;display:flex;flex-direction:column}
+.sv .qf-tile small{font-size:11px;line-height:14px;font-weight:600;color:var(--q-mute)}
+.sv .qf-tile b{overflow:hidden;font-size:14px;line-height:18px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.sv .qf-ic{flex:none;width:24px;height:32px;display:grid;place-items:center;border-radius:10px;color:var(--q-bt)}
+.sv .qf-slot.bad button{border-color:var(--q-ot);background:#fff;box-shadow:0 0 0 4px var(--q-ga)}
+.sv .qf-menu{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 8px);padding:6px;border:1px solid var(--q-line);border-radius:16px;background:#fff;box-shadow:0 18px 36px -12px rgba(8,34,43,.4)}
+.sv .qf-menu button{width:100%;min-height:50px;display:flex;align-items:center;gap:10px;padding:6px 12px;border:0;border-radius:12px;background:transparent;text-align:left;font-family:inherit;color:inherit;cursor:pointer}
+.sv .qf-menu button:hover{background:var(--q-s2)}
+.sv .qf-menu button[aria-pressed="true"]{background:var(--q-gb)}
+.sv .qf-menu span{flex:1;min-width:0;display:flex;flex-direction:column}
+.sv .qf-menu b{font-size:14px;font-weight:800}
+.sv .qf-menu small{font-size:12px;font-weight:500;color:var(--q-mute)}
+.sv .qf-menu svg{flex:none;color:var(--q-bt)}
+.sv .qf-loc{padding:8px;border:1.5px solid var(--q-line);border-radius:14px;background:var(--q-s2)}
+.sv .qf-loc.bad{border-color:var(--q-ot);box-shadow:0 0 0 4px var(--q-ga)}
+/* Submit */
+.sv .qf-go{width:100%;height:56px;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:16px;background:var(--q-go);color:var(--q-ink);font-family:inherit;font-size:17px;font-weight:800;letter-spacing:-.1px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.sv .qf-go:hover:not(:disabled){transform:translateY(-1px)}
+.sv .qf-go:active:not(:disabled){transform:scale(.98)}
 .sv .qf-go:disabled{opacity:.7;cursor:default}
-.sv .qf-go.ok{background:var(--gr,#22A06B);color:#fff;box-shadow:none}
-.sv .qf-err{margin:6px 2px 0;color:#D93025;font:700 .78rem var(--f)}
-/* Footer: two status cards (tap = open the list) + two secondary actions */
-.sv .qf-ft{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
-.sv .qf-st{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;border:1.5px solid transparent;border-radius:14px;background:var(--bg);text-align:left;cursor:pointer;color:#141B22;transition:border-color .15s,transform .1s}
-.sv .qf-st:hover{border-color:var(--ac)}
-.sv .qf-st:active{transform:scale(.98)}
-.sv .qf-st i{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#fff;color:var(--ac)}
-.sv .qf-st span{display:flex;flex-direction:column;min-width:0;flex:1}
-.sv .qf-st b{font:900 1.15rem/1.05 var(--f)}
-.sv .qf-st small{font:700 .74rem/1.2 var(--f);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sv .qf-st > svg{flex:none;color:var(--mute)}
-.sv .qf-st.new b{color:var(--ac)}
-.sv .qf-ln{display:flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 10px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font:800 .82rem var(--f);color:#141B22;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s}
-.sv .qf-ln:hover{background:#F2F6F8}
-@media (min-width:640px){.sv .qf-ft{grid-template-columns:1fr 1fr auto auto}.sv .qf-ln{height:auto}}
-@media (prefers-reduced-motion:reduce){.sv .qf-st,.sv .qf-ln{transition:none}}
-.sv .qf button:focus-visible,.sv .qf a:focus-visible{outline:3px solid color-mix(in srgb,var(--bl) 45%,transparent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.sv .qf-i{transition:none}}
+.sv .qf-go.ok{background:linear-gradient(180deg,#34C48A,var(--q-gr));color:#fff;box-shadow:0 12px 22px -10px rgba(34,160,107,.9)}
+.sv .qf-go-i{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--q-ink);color:var(--q-go)}
+.sv .qf-note{display:flex;align-items:center;justify-content:center;gap:6px;margin:-4px 0 0;font-size:12px;line-height:16px;font-weight:600;color:var(--q-mute)}
+.sv .qf-note svg{color:var(--q-gr)}
+.sv .qf-err{margin:0;padding:9px 12px;border-radius:12px;background:var(--q-ga);color:var(--q-ot);font-size:13px;font-weight:700}
+/* Status + bulk */
+.sv .qf-strip{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sv .qf-st{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;border:1.5px solid transparent;border-radius:18px;color:inherit;text-decoration:none;transition:transform .12s,box-shadow .15s,border-color .15s}
+.sv .qf-st:hover{transform:translateY(-1px);box-shadow:0 10px 20px -12px rgba(8,34,43,.45)}
+.sv .qf-st.w{background:var(--q-ga);--t:var(--q-ot)}
+.sv .qf-st.r{background:var(--q-gb);--t:var(--q-bt)}
+.sv .qf-st.new{border-color:var(--q-bl)}
+.sv .qf-st i{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#fff;color:var(--t);box-shadow:0 2px 6px -2px rgba(8,34,43,.25)}
+.sv .qf-st span{flex:1;min-width:0;display:flex;flex-direction:column}
+.sv .qf-st b{font-size:22px;line-height:24px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:var(--q-ink)}
+.sv .qf-st small{overflow:hidden;font-size:14px;line-height:16px;font-weight:700;color:var(--t);text-overflow:ellipsis;white-space:nowrap}
+.sv .qf-st > svg{flex:none;color:var(--t)}
+.sv .qf-bulk{width:100%;height:54px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px dashed color-mix(in srgb,var(--q-bl) 55%,#fff);border-radius:16px;font-family:inherit;font-size:16px;font-weight:800;color:var(--q-bt);cursor:pointer;transition:border-color .15s,transform .12s}
+.sv .qf-bulk:hover{border-color:var(--q-bl)}
+.sv .qf-bulk:active{transform:scale(.99)}
+.sv .qf-bi{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#fff;box-shadow:0 2px 6px -2px rgba(8,34,43,.25)}
+.sv .qf-wrap button:focus-visible,.sv .qf-wrap a:focus-visible,.sv .qf-unit select:focus-visible{outline:3px solid color-mix(in srgb,var(--q-bl) 45%,transparent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sv .qf-wrap *{transition:none!important}}
 `;
 
 export default function SaveRfqSummary() {
-    const nav = useNavigate();
     const { token } = useAuth();
     let ctxAddr = null;
     try { ctxAddr = useBuyerAddress()?.selectedAddress || null; } catch { /* no provider: no prefill */ }
@@ -158,6 +224,7 @@ export default function SaveRfqSummary() {
     const [uploading, setUploading] = useState(false);
     // Quotes from: "city" | "state" | "any" | "custom". City / state follow the Deliver to address.
     const [where, setWhere] = useState("any");
+    const [whereOpen, setWhereOpen] = useState(false);
     // India, as the geo API returns it (with its id), so preset places match what the picker would save.
     const [india, setIndia] = useState(null);
     useEffect(() => {
@@ -174,6 +241,8 @@ export default function SaveRfqSummary() {
     const [tick, setTick] = useState(0);
     const [toast, setToast] = useState("");
     const nameRef = useRef(null);
+    const tilesRef = useRef(null);
+    const whereBtnRef = useRef(null);
 
     const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -221,8 +290,22 @@ export default function SaveRfqSummary() {
         }));
         setWhere("custom");
     };
+    const chooseWhere = (id) => {
+        setWhereOpen(false);
+        if (id === "custom") pickCustom(); else setWhere(id);
+    };
 
-    // Counts for the footer line.
+    // Close the Quotes from menu on outside tap or Escape.
+    useEffect(() => {
+        if (!whereOpen) return undefined;
+        const onDown = (e) => { if (tilesRef.current && !tilesRef.current.contains(e.target)) setWhereOpen(false); };
+        const onKey = (e) => { if (e.key === "Escape") { setWhereOpen(false); whereBtnRef.current?.focus(); } };
+        document.addEventListener("pointerdown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+    }, [whereOpen]);
+
+    // Counts for the status strip.
     useEffect(() => {
         if (!token) return undefined;
         let live = true;
@@ -307,156 +390,187 @@ export default function SaveRfqSummary() {
     };
 
     const freqValue = form.consumptionType === "regular" ? form.recurringFrequency : "one_time";
+    const whereText = where === "city" ? `${addr?.city} only`
+        : where === "state" ? `${addr?.state} only`
+            : where === "custom" ? customSummary(form.supplierLocations)
+                : "All India";
+    const whereOptions = [
+        addr?.city && { id: "city", label: `${addr.city} only`, hint: "Sellers in your city" },
+        addr?.state && { id: "state", label: `${addr.state} only`, hint: "Sellers anywhere in your state" },
+        { id: "any", label: "Anywhere in India", hint: "Sellers from all over India" },
+        { id: "custom", label: "Choose places", hint: "Pick states and cities" },
+    ].filter(Boolean);
 
     return (
-        <section aria-labelledby="buy-rfq-title" style={{ marginTop: 14 }}>
+        <section className="qf-wrap" aria-labelledby="buy-rfq-title">
             <style>{CSS}</style>
-            <h2 id="buy-rfq-title" className="sh-pt">Get the best price</h2>
-            <p className="sh-sub" style={{ marginTop: 4 }}>Tell us what you need. Sellers send you their price.</p>
+
+            <div className="qf-hero">
+                <div className="qf-top">
+                    <div>
+                        <h2 id="buy-rfq-title" className="qf-h1">Get the best price</h2>
+                        <p className="qf-sub">Tell us what you need. Sellers quote you.</p>
+                    </div>
+                    <Link className="qf-browse" to={MENU_ROUTES.home}>Browse<ArrowRight size={14} strokeWidth={2.4} /></Link>
+                </div>
+                <ol className="qf-steps" aria-label="How it works">
+                    <li><i>1</i>Tell us</li>
+                    <li><i>2</i>Get quotes</li>
+                    <li><i>3</i>Compare</li>
+                </ol>
+            </div>
 
             <form className="qf" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                {/* 1. Product + photo */}
-                <div className="qf-r">
+                {/* 1. Product + photo + details */}
+                <div className="qf-g">
+                    <label className="qf-lb" htmlFor="qf-name">Product</label>
+                    <div className="qf-field" data-bad={bad("productName")}>
+                        <Search size={20} strokeWidth={2.2} />
+                        <input
+                            id="qf-name"
+                            ref={nameRef}
+                            value={form.productName}
+                            onChange={(e) => set("productName", e.target.value)}
+                            placeholder="What do you want to buy?"
+                            aria-invalid={bad("productName")}
+                            enterKeyHint="next"
+                        />
+                        <label
+                            className="qf-ph"
+                            style={form.images[0] ? { backgroundImage: `url(${form.images[0]})` } : undefined}
+                            title={form.images.length ? "Add more photos" : "Add a photo"}
+                        >
+                            {uploading ? <Loader2 size={18} className="sh-spin" /> : !form.images.length && <Camera size={18} strokeWidth={2.2} />}
+                            {form.images.length > 0 && <em>{form.images.length}</em>}
+                            <input className="qf-sr" type="file" accept="image/*" multiple disabled={uploading || form.images.length >= MAX_IMAGES} onChange={onFiles} aria-label="Add product photos" />
+                            {form.images.length > 0 && !uploading && (
+                                <button type="button" className="qf-phx" aria-label="Remove photos" onClick={(e) => { e.preventDefault(); set("images", []); }}>
+                                    <X size={11} strokeWidth={3} />
+                                </button>
+                            )}
+                        </label>
+                    </div>
                     <input
-                        ref={nameRef}
-                        className="qf-i"
-                        value={form.productName}
-                        onChange={(e) => set("productName", e.target.value)}
-                        placeholder="What do you want to buy?"
-                        aria-label="Product name"
-                        aria-invalid={bad("productName")}
-                        enterKeyHint="next"
-                    />
-                    <label
-                        className={`qf-ph${form.images.length ? " has" : ""}`}
-                        style={form.images[0] ? { backgroundImage: `url(${form.images[0]})` } : undefined}
-                        title={form.images.length ? "Add more photos" : "Add a photo"}
-                    >
-                        {uploading ? <Loader2 size={18} className="sh-spin" /> : !form.images.length && <ImagePlus size={18} />}
-                        {form.images.length > 0 && <em>{form.images.length}</em>}
-                        <input type="file" accept="image/*" multiple hidden disabled={uploading || form.images.length >= MAX_IMAGES} onChange={onFiles} aria-label="Add product photos" />
-                        {form.images.length > 0 && !uploading && (
-                            <button type="button" className="qf-phx" aria-label="Remove photos" onClick={(e) => { e.preventDefault(); set("images", []); }}>
-                                <X size={11} strokeWidth={3} />
-                            </button>
-                        )}
-                    </label>
-                </div>
-
-                {/* 2. Details + similar OK */}
-                <div className="qf-r">
-                    <input
-                        className="qf-i"
+                        className="qf-in"
                         value={form.specifications}
                         onChange={(e) => set("specifications", e.target.value)}
                         placeholder="Size, grade, brand (optional)"
                         aria-label="Product details"
                     />
-                    <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={!!form.acceptEquivalent}
-                        className="qf-eq"
-                        onClick={() => set("acceptEquivalent", !form.acceptEquivalent)}
-                        title="Sellers may offer a similar product"
-                    >
-                        <i>{form.acceptEquivalent && <Check size={13} strokeWidth={3.5} />}</i>Similar OK
-                    </button>
                 </div>
 
-                {/* 3. Unit + quantity */}
-                <div className="qf-r">
-                    <select className="qf-i qf-unit" value={form.unit} onChange={(e) => set("unit", e.target.value)} aria-label="Unit" aria-invalid={bad("unit")}>
-                        <option value="">Unit</option>
-                        {(RFQ_UNITS || []).map((o) => <option key={ov(o)} value={ov(o)}>{ol(o)}</option>)}
-                    </select>
-                    <input
-                        className="qf-i"
-                        inputMode="decimal"
-                        value={form.quantity}
-                        onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ""); setForm((f) => ({ ...f, quantity: v, recurringQuantity: f.consumptionType === "regular" ? v : f.recurringQuantity })); }}
-                        placeholder={form.unit ? `How many ${form.unit}?` : "How much?"}
-                        aria-label="Total quantity"
-                        aria-invalid={bad("quantity")}
-                    />
-                </div>
-
-                {/* 4. How often */}
-                <div className={`qf-s${bad("recurringFrequency") ? " bad" : ""}`} role="group" aria-label="How often do you need this?">
-                    <span>How often</span>
-                    <button type="button" className="qf-c" aria-pressed={freqValue === "one_time"} onClick={() => setFrequency("one_time")}>Just once</button>
-                    {(FREQ_OPTIONS || []).map((o) => (
-                        <button key={ov(o)} type="button" className="qf-c" aria-pressed={freqValue === ov(o)} onClick={() => setFrequency(ov(o))}>{ol(o)}</button>
-                    ))}
-                </div>
-
-                {/* 5. Quotes from: city / state from the Deliver to address */}
-                <div className={`qf-s${bad("supplierLocations") ? " bad" : ""}`} role="group" aria-label="Get prices from sellers in">
-                    <span>Quotes from</span>
-                    {addr?.city && (
-                        <button type="button" className="qf-c" aria-pressed={where === "city"} onClick={() => setWhere("city")} title="Sellers in your city">
-                            {addr.city} only
+                {/* 2. Quantity + unit, Similar OK */}
+                <div className="qf-g">
+                    <p className="qf-lb">Quantity</p>
+                    <div className="qf-r">
+                        <div className="qf-qty" data-bad={bad("quantity") || bad("unit")}>
+                            <input
+                                inputMode="decimal"
+                                value={form.quantity}
+                                onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ""); setForm((f) => ({ ...f, quantity: v, recurringQuantity: f.consumptionType === "regular" ? v : f.recurringQuantity })); }}
+                                placeholder="How much?"
+                                aria-label="Total quantity"
+                                aria-invalid={bad("quantity")}
+                            />
+                            <div className="qf-unit">
+                                <select value={form.unit} onChange={(e) => set("unit", e.target.value)} aria-label="Unit" aria-invalid={bad("unit")}>
+                                    <option value="">Unit</option>
+                                    {(RFQ_UNITS || []).map((o) => <option key={ov(o)} value={ov(o)}>{ol(o)}</option>)}
+                                </select>
+                                <ChevronDown size={14} strokeWidth={2.6} />
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!!form.acceptEquivalent}
+                            className="qf-sim"
+                            onClick={() => set("acceptEquivalent", !form.acceptEquivalent)}
+                            title="Sellers may offer a similar product"
+                        >
+                            <span className="qf-sw" />Similar OK
                         </button>
-                    )}
-                    {addr?.state && (
-                        <button type="button" className="qf-c" aria-pressed={where === "state"} onClick={() => setWhere("state")} title="Sellers anywhere in your state">
-                            {addr.state} only
-                        </button>
-                    )}
-                    <button type="button" className="qf-c" aria-pressed={where === "any"} onClick={() => setWhere("any")}>Anywhere in India</button>
-                    <button type="button" className="qf-c" aria-pressed={where === "custom"} onClick={pickCustom}>Choose places</button>
-                </div>
-                {where === "custom" && (
-                    <div className={`qf-loc${bad("supplierLocations") ? " bad" : ""}`}>
-                        <DispatchingLocationsPicker value={form.supplierLocations} onChange={(v) => set("supplierLocations", v)} />
                     </div>
-                )}
+                </div>
 
-                {/* 6. Deliver to: the same picker as the Home header */}
-                <div className={`qf-dt${placeBad ? " bad" : ""}`}>
-                    <div><DeliverToBar /></div>
+                {/* 3. How often */}
+                <div className="qf-g">
+                    <p className="qf-lb">How often do you need it?</p>
+                    <div className={`qf-seg${bad("recurringFrequency") ? " bad" : ""}`} role="group" aria-label="How often do you need this?">
+                        <button type="button" aria-pressed={freqValue === "one_time"} onClick={() => setFrequency("one_time")}>Once</button>
+                        {(FREQ_OPTIONS || []).map((o) => (
+                            <button key={ov(o)} type="button" aria-pressed={freqValue === ov(o)} onClick={() => setFrequency(ov(o))}>{ol(o)}</button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* 4. Deliver to + Quotes from */}
+                <div className="qf-g">
+                    <p className="qf-lb">Delivery and sellers</p>
+                    <div className="qf-tiles" ref={tilesRef}>
+                        <div className={`qf-slot${placeBad ? " bad" : ""}`} onClickCapture={() => setWhereOpen(false)}>
+                            <DeliverToBar variant="tile" />
+                        </div>
+                        <div className={`qf-slot${bad("supplierLocations") ? " bad" : ""}`}>
+                            <button
+                                ref={whereBtnRef}
+                                type="button"
+                                className="qf-tile"
+                                aria-haspopup="true"
+                                aria-expanded={whereOpen}
+                                aria-controls="qf-where-menu"
+                                onClick={() => setWhereOpen((o) => !o)}
+                            >
+                                <i className="qf-ic"><Globe size={17} strokeWidth={2.2} /></i>
+                                <span><small>Quotes from</small><b>{whereText}</b></span>
+                                <ChevronDown size={14} strokeWidth={2.6} style={{ color: "var(--q-mute)" }} />
+                            </button>
+                        </div>
+                        {whereOpen && (
+                            <div id="qf-where-menu" className="qf-menu" role="group" aria-label="Get prices from sellers in">
+                                {whereOptions.map((o) => (
+                                    <button key={o.id} type="button" aria-pressed={where === o.id} onClick={() => chooseWhere(o.id)}>
+                                        <span><b>{o.label}</b><small>{o.hint}</small></span>
+                                        {where === o.id && <Check size={17} strokeWidth={3} />}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    {where === "custom" && (
+                        <div className={`qf-loc${bad("supplierLocations") ? " bad" : ""}`}>
+                            <DispatchingLocationsPicker value={form.supplierLocations} onChange={(v) => set("supplierLocations", v)} />
+                        </div>
+                    )}
                 </div>
 
                 {error && <p className="qf-err" role="alert">{error}</p>}
 
                 <button type="submit" className={`qf-go${sent ? " ok" : ""}`} disabled={submitting || uploading}>
-                    {submitting ? <Loader2 size={18} className="sh-spin" />
-                        : sent ? <><Check size={18} strokeWidth={3} />Sent to sellers</>
-                            : <><Send size={17} strokeWidth={2.4} />Get prices</>}
+                    {submitting ? <Loader2 size={20} className="sh-spin" />
+                        : sent ? <><Check size={20} strokeWidth={3} />Sent to sellers</>
+                            : <>Get prices<span className="qf-go-i"><Send size={15} strokeWidth={2.4} /></span></>}
                 </button>
-
-                {/* Status (tap to see the full list) + other ways to add */}
-                <div className="qf-ft">
-                    <button
-                        type="button"
-                        className="qf-st"
-                        style={{ "--ac": "var(--or,#F4511E)", "--bg": "color-mix(in srgb, var(--or,#F4511E) 9%, #fff)" }}
-                        onClick={() => nav("/buy/rfq")}
-                        aria-label={`${openCount ?? 0} waiting for prices. Open your list`}
-                    >
-                        <i><Hourglass size={16} strokeWidth={2.4} /></i>
-                        <span><b>{openCount ?? "–"}</b><small>Waiting for prices</small></span>
-                        <ChevronRight size={16} />
-                    </button>
-                    <button
-                        type="button"
-                        className={`qf-st${quotesTotal > 0 ? " new" : ""}`}
-                        style={{ "--ac": "var(--bl,#1E78D6)", "--bg": "color-mix(in srgb, var(--bl,#1E78D6) 9%, #fff)" }}
-                        onClick={() => nav("/buy/rfq")}
-                        aria-label={`${quotesTotal ?? 0} prices received. Compare them`}
-                    >
-                        <i><Inbox size={16} strokeWidth={2.4} /></i>
-                        <span><b>{quotesTotal ?? "–"}</b><small>{quotesTotal > 0 ? "Prices to compare" : "Prices received"}</small></span>
-                        <ChevronRight size={16} />
-                    </button>
-                    <button type="button" className="qf-ln" onClick={() => setBulkOpen(true)}>
-                        <Upload size={15} strokeWidth={2.4} />Add a list
-                    </button>
-                    <Link className="qf-ln" to={MENU_ROUTES.home}>
-                        <Search size={15} strokeWidth={2.4} />Browse products<ArrowRight size={14} />
-                    </Link>
-                </div>
+                <p className="qf-note"><Check size={13} strokeWidth={3} />Sellers see your request after a quick check.</p>
             </form>
+
+            {/* Status (tap to see the full list) */}
+            <div className="qf-strip">
+                <Link className="qf-st w" to="/buy/rfq" aria-label={`${openCount ?? 0} waiting for prices. Open your list`}>
+                    <i><Hourglass size={18} strokeWidth={2.2} /></i>
+                    <span><b>{openCount ?? "–"}</b><small>Waiting</small></span>
+                    <ChevronRight size={16} strokeWidth={2.6} />
+                </Link>
+                <Link className={`qf-st r${quotesTotal > 0 ? " new" : ""}`} to="/buy/rfq" aria-label={`${quotesTotal ?? 0} prices received. Compare them`}>
+                    <i><Inbox size={18} strokeWidth={2.2} /></i>
+                    <span><b>{quotesTotal ?? "–"}</b><small>{quotesTotal > 0 ? "To compare" : "Received"}</small></span>
+                    <ChevronRight size={16} strokeWidth={2.6} />
+                </Link>
+            </div>
+
+            <button type="button" className="qf-bulk" onClick={() => setBulkOpen(true)}>
+                <i className="qf-bi"><Upload size={16} strokeWidth={2.4} /></i>Upload bulk requirements
+            </button>
 
             {createPortal(
                 <AnimatePresence>

@@ -3,8 +3,8 @@
 import AddressBook from "./AddressBook.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 
-export default function DeliverToBar() {
+export default function DeliverToBar({ variant = "compact" }) {
     const { token, effectiveLoggedIn } = useAuth();
     if (!effectiveLoggedIn || !token) return null;
-    return <AddressBook variant="compact" />;
+    return <AddressBook variant={variant} />;
 }
