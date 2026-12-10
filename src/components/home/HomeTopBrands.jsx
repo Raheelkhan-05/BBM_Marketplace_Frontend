@@ -194,7 +194,7 @@ export default function HomeTopBrands({ categoryId = null }) {
                     {pages.map((p, pi) => (
                         <div
                             key={pi}
-                            className="grid w-full shrink-0 snap-center grid-cols-4 content-start gap-5 sm:grid-cols-7"
+                            className="grid w-full shrink-0 snap-center grid-cols-4 p-1 content-start gap-5 sm:grid-cols-7"
                             role={pages.length > 1 ? "group" : undefined}
                             aria-label={pages.length > 1 ? `Brands page ${pi + 1} of ${pages.length}` : undefined}
                         >
