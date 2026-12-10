@@ -4,18 +4,20 @@
 // createRfq + validateRfqForm + toPayload, one quantity (packSize "1"), recurringQuantity = quantity.
 //
 // Layout (matches Get_Best_Price_Redesign.html):
-//   Header ..... "Get the best price" + subtitle ............ [Browse ->]
-//   Card:
-//     1. Product name (search icon) ......................... [camera: photo]
-//     2. Specifications (optional)
-//     3. [Quantity | Unit ▾] ................................ [Similar OK switch]
-//     4. How often: segmented  Once | Weekly | Monthly ...   (scrolls sideways if long)
-//     5. [Deliver to 360003 ▾] [Quotes from All India ▾]
-//        - Deliver to = the shared address picker (AddressBook variant="tile", via DeliverToBar)
-//        - Quotes from = menu: My city / My state / Anywhere in India / Choose places
-//     6. [ Get prices ]
-//   Status strip: Waiting | Received (both open /buy/rfq)
-//   [ Upload bulk requirements ]
+//   Hero ....... "Get the best price" + subtitle ............ [Browse ->]
+//   Dark shell (hero on top, footer band at the bottom) with one white form card overlapping both:
+//     Form:
+//       1. Product name (search icon) ......................... [camera: photo]
+//       2. Specifications (optional)
+//       3. [Quantity | Unit ▾] [Want this exact product? checkbox]
+//       4. How often: segmented  Once | Weekly | Monthly ...   (scrolls sideways if long)
+//       5. [Deliver to 360003 ▾] [Quotes from All India ▾]
+//          - Deliver to = the shared address picker (AddressBook variant="tile", via DeliverToBar)
+//          - Quotes from = menu: My city / My state / Anywhere in India / Choose places
+//       6. [ Get prices ]
+//     Footer (soft grey zone, same card):
+//       "Your requests" label, Status strip: Waiting | Received (both open /buy/rfq)
+//       [ Upload bulk requirements ]
 //
 // Payment is always "advance" and is not shown. The delivery fields always follow the address picked in
 // the Deliver to picker (BuyerAddressContext), so there is one way to set the address across the app.
@@ -109,7 +111,8 @@ const CSS = `
   display:flex;flex-direction:column;gap:12px;margin-top:14px;color:var(--q-ink);font-family:var(--f,'Plus Jakarta Sans',system-ui,sans-serif);-webkit-font-smoothing:antialiased}
 .sv .qf-wrap ::placeholder{color:#7C9096;font-weight:500}
 /* Hero */
-.sv .qf-hero{position:relative;overflow:hidden;padding:18px 16px 56px;border-radius:24px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(30,120,214,.55),transparent 55%),radial-gradient(80% 70% at 0% 100%,rgba(255,214,10,.20),transparent 60%),linear-gradient(140deg,var(--q-ink),#0B3A47 60%,var(--q-tt))}
+.sv .qf-shell{position:relative}
+.sv .qf-hero{padding:18px 16px 56px;border-radius:24px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(30,120,214,.55),transparent 55%),radial-gradient(80% 70% at 0% 100%,rgba(255,214,10,.20),transparent 60%),linear-gradient(140deg,var(--q-ink),#0B3A47 60%,var(--q-tt))}
 .sv .qf-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .sv .qf-h1{margin:0;font-size:30px;line-height:32px;font-weight:800;letter-spacing:-.6px}
 .sv .qf-sub{margin:4px 0 0;font-size:13.5px;letter-spacing:0.1px; line-height:20px;font-weight:500;color:rgba(255,255,255,.78)}
@@ -119,9 +122,11 @@ const CSS = `
 .sv .qf-steps li{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;color:rgba(255,255,255,.92);white-space:nowrap}
 .sv .qf-steps li + li::before{content:"";width:14px;height:1.5px;margin-right:2px;background:rgba(255,255,255,.35)}
 .sv .qf-steps i{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--q-go);color:var(--q-ink);font-style:normal;font-size:11px;font-weight:800}
-/* Card */
-.sv .qf{position:relative;z-index:1;margin:-36px 10px 0;display:flex;flex-direction:column;gap:14px;padding:18px 14px 14px;border:1px solid var(--q-line);border-radius:22px;background:#fff;box-shadow:0 18px 40px -18px rgba(8,34,43,.45),0 4px 12px -6px rgba(8,34,43,.18)}
+/* Dark hero on top, dark footer at the bottom, white form card floating over the end of one and the start of the other */
+.sv .qf{position:relative;z-index:1;margin:-36px 10px 0;display:flex;flex-direction:column;gap:14px;padding:18px 14px 16px;border:1px solid var(--q-line);border-radius:22px;background:#fff;box-shadow:0 18px 40px -18px rgba(8,34,43,.45),0 4px 12px -6px rgba(8,34,43,.18)}
 .sv .qf::before{content:"";position:absolute;left:20px;right:20px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,var(--q-or),var(--q-go),var(--q-bl))}
+.sv .qf-foot{position:relative;z-index:0;display:flex;flex-direction:column;gap:10px;margin-top:-56px;padding:70px 14px 18px;border-radius:0 0 24px 24px;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 40 26 56 64 56H0Z'/%3E%3C/svg%3E") top left/64px 56px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56' preserveAspectRatio='none'%3E%3Cpath d='M64 0C64 40 38 56 0 56H64Z'/%3E%3C/svg%3E") top right/64px 56px no-repeat,linear-gradient(#000,#000) bottom/100% calc(100% - 55px) no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 58 28 58 64 56H0Z'/%3E%3C/svg%3E") top left/64px 56px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56' preserveAspectRatio='none'%3E%3Cpath d='M64 0C64 56 38 56 0 56H64Z'/%3E%3C/svg%3E") top right/64px 56px no-repeat,linear-gradient(#000,#000) bottom/100% calc(100% - 55px) no-repeat;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(30,120,214,.55),transparent 55%),radial-gradient(80% 70% at 0% 100%,rgba(255,214,10,.20),transparent 60%),linear-gradient(140deg,var(--q-ink),#0B3A47 60%,var(--q-tt))}
+.sv .qf-foot .qf-lb{color:rgba(255,255,255,.85)}
 .sv .qf-g{display:flex;flex-direction:column;gap:8px;min-width:0}
 .sv .qf-lb{margin:0 0 -2px 2px;font-size:15px;line-height:16px;font-weight:700;color:var(--q-mute)}
 .sv .qf-r{display:flex;gap:8px;align-items:stretch;min-width:0}
@@ -145,13 +150,6 @@ const CSS = `
 .sv .qf-ph em{position:absolute;right:-6px;top:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--q-or);color:#fff;font-style:normal;font-size:10px;font-weight:800;line-height:17px;text-align:center}
 .sv .qf-phx{position:absolute;left:-6px;top:-6px;width:18px;height:18px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--q-ink);color:#fff;cursor:pointer}
 .sv .qf-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-/* Similar OK switch */
-.sv .qf-sim{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border:1.5px solid var(--q-line);border-radius:14px;background:#fff;font-family:inherit;font-size:13px;font-weight:700;white-space:nowrap;color:var(--q-mute);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.sv .qf-sim[aria-checked="true"]{background:color-mix(in srgb,var(--q-gr) 11%,#fff);border-color:color-mix(in srgb,var(--q-gr) 55%,#fff);color:var(--q-gt)}
-.sv .qf-sw{position:relative;width:30px;height:18px;border-radius:999px;background:#C5D3D7;transition:background .15s}
-.sv .qf-sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(8,34,43,.3);transition:transform .15s}
-.sv .qf-sim[aria-checked="true"] .qf-sw{background:var(--q-gr)}
-.sv .qf-sim[aria-checked="true"] .qf-sw::after{transform:translateX(12px)}
 /* How often */
 .sv .qf-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:3px;padding:4px;border:1.5px solid var(--q-line);border-radius:14px;background:var(--q-s2);overflow-x:auto;scrollbar-width:none}
 .sv .qf-seg::-webkit-scrollbar{display:none}
@@ -202,10 +200,14 @@ const CSS = `
 .sv .qf-st b{font-size:22px;line-height:24px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:var(--q-ink)}
 .sv .qf-st small{overflow:hidden;font-size:14px;line-height:16px;font-weight:700;color:var(--t);text-overflow:ellipsis;white-space:nowrap}
 .sv .qf-st > svg{flex:none;color:var(--t)}
-.sv .qf-bulk{width:100%;height:54px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px dashed color-mix(in srgb,var(--q-bl) 55%,#fff);border-radius:16px;font-family:inherit;font-size:16px;font-weight:800;color:var(--q-bt);cursor:pointer;transition:border-color .15s,transform .12s}
-.sv .qf-bulk:hover{border-color:var(--q-bl)}
+.sv .qf-bulk{width:100%;height:50px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px dashed rgba(255,255,255,.5);border-radius:16px;background:rgba(255,255,255,.08);font-family:inherit;font-size:15px;font-weight:800;color:#fff;cursor:pointer;transition:border-color .15s,background .15s,transform .12s}
+.sv .qf-bulk:hover{border-color:#fff;background:rgba(255,255,255,.16)}
 .sv .qf-bulk:active{transform:scale(.99)}
-.sv .qf-bi{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#fff;box-shadow:0 2px 6px -2px rgba(8,34,43,.25)}
+.sv .qf-bi{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#fff;color:var(--q-bt);box-shadow:0 2px 6px -2px rgba(8,34,43,.25)}
+.sv .qf-foot .qf-st{background:#fff}
+.sv .qf-foot .qf-st.w i{background:var(--q-ga)}
+.sv .qf-foot .qf-st.r i{background:var(--q-gb)}
+.sv .qf-foot .qf-st.new{border-color:var(--q-go)}
 .sv .qf-wrap button:focus-visible,.sv .qf-wrap a:focus-visible,.sv .qf-unit select:focus-visible{outline:3px solid color-mix(in srgb,var(--q-bl) 45%,transparent);outline-offset:2px}
 /* Exact product checkbox: compact, sits in the quantity row */
 .sv .qf-exact{flex:none;display:flex;align-items:center;gap:6px;height:48px;padding:0 8px;border:1.5px solid var(--q-line);border-radius:14px;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
@@ -412,178 +414,181 @@ export default function SaveRfqSummary() {
         <section className="qf-wrap" aria-labelledby="buy-rfq-title">
             <style>{CSS}</style>
 
-            <div className="qf-hero">
-                <div className="qf-top">
-                    <div>
-                        <h2 id="buy-rfq-title" className="qf-h1">Get the best price</h2>
-                    </div>
-                    <Link className="qf-browse" to={MENU_ROUTES.home}>Browse<ArrowRight size={14} strokeWidth={2.4} /></Link>
-                </div>
-                <div className="qf-top">
-                    <div>
-                        <p className="qf-sub">Re-inquire multiple sellers, compare prices & reduce purchase costs. Find suppliers for your new requirements</p>
-                    </div>
-
-                </div>
-                <ol className="qf-steps" aria-label="How it works">
-                    <li><i>1</i>Tell us</li>
-                    <li><i>2</i>Get quotes</li>
-                    <li><i>3</i>Compare</li>
-                </ol>
-            </div>
-
-            <form className="qf" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                {/* 1. Product + photo + details */}
-                <div className="qf-g">
-                    <label className="qf-lb" htmlFor="qf-name">Product</label>
-                    <div className="qf-field" data-bad={bad("productName")}>
-                        <Search size={20} strokeWidth={2.2} />
-                        <input
-                            id="qf-name"
-                            ref={nameRef}
-                            value={form.productName}
-                            onChange={(e) => set("productName", e.target.value)}
-                            placeholder="What do you want to buy?"
-                            aria-invalid={bad("productName")}
-                            enterKeyHint="next"
-                        />
-                        <label
-                            className="qf-ph"
-                            style={form.images[0] ? { backgroundImage: `url(${form.images[0]})` } : undefined}
-                            title={form.images.length ? "Add more photos" : "Add a photo"}
-                        >
-                            {uploading ? <Loader2 size={18} className="sh-spin" /> : !form.images.length && <Camera size={18} strokeWidth={2.2} />}
-                            {form.images.length > 0 && <em>{form.images.length}</em>}
-                            <input className="qf-sr" type="file" accept="image/*" multiple disabled={uploading || form.images.length >= MAX_IMAGES} onChange={onFiles} aria-label="Add product photos" />
-                            {form.images.length > 0 && !uploading && (
-                                <button type="button" className="qf-phx" aria-label="Remove photos" onClick={(e) => { e.preventDefault(); set("images", []); }}>
-                                    <X size={11} strokeWidth={3} />
-                                </button>
-                            )}
-                        </label>
-                    </div>
-                    <input
-                        className="qf-in"
-                        value={form.specifications}
-                        onChange={(e) => set("specifications", e.target.value)}
-                        placeholder="Size, grade, brand (optional)"
-                        aria-label="Product details"
-                    />
-                </div>
-
-                {/* 2. Quantity + unit + exact product (one row) */}
-                <div className="qf-g">
-                    <p className="qf-lb">Quantity</p>
-                    <div className="qf-r">
-                        <div className="qf-qty" data-bad={bad("quantity") || bad("unit")}>
-                            <input
-                                inputMode="decimal"
-                                value={form.quantity}
-                                onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ""); setForm((f) => ({ ...f, quantity: v, recurringQuantity: f.consumptionType === "regular" ? v : f.recurringQuantity })); }}
-                                placeholder="How much?"
-                                aria-label="Total quantity"
-                                aria-invalid={bad("quantity")}
-                            />
-                            <div className="qf-unit">
-                                <select value={form.unit} onChange={(e) => set("unit", e.target.value)} aria-label="Unit" aria-invalid={bad("unit")}>
-                                    <option value="">Unit</option>
-                                    {(RFQ_UNITS || []).map((o) => <option key={ov(o)} value={ov(o)}>{ol(o)}</option>)}
-                                </select>
-                                <ChevronDown size={14} strokeWidth={2.6} />
-                            </div>
+            <div className="qf-shell">
+                <div className="qf-hero">
+                    <div className="qf-top">
+                        <div>
+                            <h2 id="buy-rfq-title" className="qf-h1">Get the best price</h2>
                         </div>
-                        <label className="qf-exact" title="Do you want this exact product? Tick for yes, leave empty if similar products are fine.">
-                            <input
-                                type="checkbox"
-                                checked={!form.acceptEquivalent}
-                                onChange={(e) => set("acceptEquivalent", !e.target.checked)}
-                            />
-                            <span>
-                                <b>Want this</b>
-                                <b>exact product?</b>
-                            </span>
-                        </label>
+                        <Link className="qf-browse" to={MENU_ROUTES.home}>Browse<ArrowRight size={14} strokeWidth={2.4} /></Link>
                     </div>
-                </div>
-
-                {/* 3. How often */}
-                <div className="qf-g">
-                    <p className="qf-lb">How often do you need it?</p>
-                    <div className={`qf-seg${bad("recurringFrequency") ? " bad" : ""}`} role="group" aria-label="How often do you need this?">
-                        <button type="button" aria-pressed={freqValue === "one_time"} onClick={() => setFrequency("one_time")}>Once</button>
-                        {(FREQ_OPTIONS || []).map((o) => (
-                            <button key={ov(o)} type="button" aria-pressed={freqValue === ov(o)} onClick={() => setFrequency(ov(o))}>{ol(o)}</button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* 4. Deliver to + Quotes from */}
-                <div className="qf-g">
-                    <p className="qf-lb">Delivery and sellers</p>
-                    <div className="qf-tiles" ref={tilesRef}>
-                        <div className={`qf-slot${placeBad ? " bad" : ""}`} onClickCapture={() => setWhereOpen(false)}>
-                            <DeliverToBar variant="tile" />
+                    <div className="qf-top">
+                        <div>
+                            <p className="qf-sub">Re-inquire multiple sellers, compare prices & reduce purchase costs. Find suppliers for your new requirements</p>
                         </div>
-                        <div className={`qf-slot${bad("supplierLocations") ? " bad" : ""}`}>
-                            <button
-                                ref={whereBtnRef}
-                                type="button"
-                                className="qf-tile"
-                                aria-haspopup="true"
-                                aria-expanded={whereOpen}
-                                aria-controls="qf-where-menu"
-                                onClick={() => setWhereOpen((o) => !o)}
+                    </div>
+                    <ol className="qf-steps" aria-label="How it works">
+                        <li><i>1</i>Tell us</li>
+                        <li><i>2</i>Get quotes</li>
+                        <li><i>3</i>Compare</li>
+                    </ol>
+                </div>
+
+                <form className="qf" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+                    {/* 1. Product + photo + details */}
+                    <div className="qf-g">
+                        <label className="qf-lb" htmlFor="qf-name">Product</label>
+                        <div className="qf-field" data-bad={bad("productName")}>
+                            <Search size={20} strokeWidth={2.2} />
+                            <input
+                                id="qf-name"
+                                ref={nameRef}
+                                value={form.productName}
+                                onChange={(e) => set("productName", e.target.value)}
+                                placeholder="What do you want to buy?"
+                                aria-invalid={bad("productName")}
+                                enterKeyHint="next"
+                            />
+                            <label
+                                className="qf-ph"
+                                style={form.images[0] ? { backgroundImage: `url(${form.images[0]})` } : undefined}
+                                title={form.images.length ? "Add more photos" : "Add a photo"}
                             >
-                                <i className="qf-ic"><Globe size={17} strokeWidth={2.2} /></i>
-                                <span><small>Quotes from</small><b>{whereText}</b></span>
-                                <ChevronDown size={14} strokeWidth={2.6} style={{ color: "var(--q-mute)" }} />
-                            </button>
-                        </div>
-                        {whereOpen && (
-                            <div id="qf-where-menu" className="qf-menu" role="group" aria-label="Get prices from sellers in">
-                                {whereOptions.map((o) => (
-                                    <button key={o.id} type="button" aria-pressed={where === o.id} onClick={() => chooseWhere(o.id)}>
-                                        <span><b>{o.label}</b><small>{o.hint}</small></span>
-                                        {where === o.id && <Check size={17} strokeWidth={3} />}
+                                {uploading ? <Loader2 size={18} className="sh-spin" /> : !form.images.length && <Camera size={18} strokeWidth={2.2} />}
+                                {form.images.length > 0 && <em>{form.images.length}</em>}
+                                <input className="qf-sr" type="file" accept="image/*" multiple disabled={uploading || form.images.length >= MAX_IMAGES} onChange={onFiles} aria-label="Add product photos" />
+                                {form.images.length > 0 && !uploading && (
+                                    <button type="button" className="qf-phx" aria-label="Remove photos" onClick={(e) => { e.preventDefault(); set("images", []); }}>
+                                        <X size={11} strokeWidth={3} />
                                     </button>
-                                ))}
+                                )}
+                            </label>
+                        </div>
+                        <input
+                            className="qf-in"
+                            value={form.specifications}
+                            onChange={(e) => set("specifications", e.target.value)}
+                            placeholder="Size, grade, brand (optional)"
+                            aria-label="Product details"
+                        />
+                    </div>
+
+                    {/* 2. Quantity + unit + exact product (one row) */}
+                    <div className="qf-g">
+                        <p className="qf-lb">Quantity</p>
+                        <div className="qf-r">
+                            <div className="qf-qty" data-bad={bad("quantity") || bad("unit")}>
+                                <input
+                                    inputMode="decimal"
+                                    value={form.quantity}
+                                    onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ""); setForm((f) => ({ ...f, quantity: v, recurringQuantity: f.consumptionType === "regular" ? v : f.recurringQuantity })); }}
+                                    placeholder="How much?"
+                                    aria-label="Total quantity"
+                                    aria-invalid={bad("quantity")}
+                                />
+                                <div className="qf-unit">
+                                    <select value={form.unit} onChange={(e) => set("unit", e.target.value)} aria-label="Unit" aria-invalid={bad("unit")}>
+                                        <option value="">Unit</option>
+                                        {(RFQ_UNITS || []).map((o) => <option key={ov(o)} value={ov(o)}>{ol(o)}</option>)}
+                                    </select>
+                                    <ChevronDown size={14} strokeWidth={2.6} />
+                                </div>
+                            </div>
+                            <label className="qf-exact" title="Do you want this exact product? Tick for yes, leave empty if similar products are fine.">
+                                <input
+                                    type="checkbox"
+                                    checked={!form.acceptEquivalent}
+                                    onChange={(e) => set("acceptEquivalent", !e.target.checked)}
+                                />
+                                <span>
+                                    <b>Want this</b>
+                                    <b>exact product?</b>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    {/* 3. How often */}
+                    <div className="qf-g">
+                        <p className="qf-lb">How often do you need it?</p>
+                        <div className={`qf-seg${bad("recurringFrequency") ? " bad" : ""}`} role="group" aria-label="How often do you need this?">
+                            <button type="button" aria-pressed={freqValue === "one_time"} onClick={() => setFrequency("one_time")}>Once</button>
+                            {(FREQ_OPTIONS || []).map((o) => (
+                                <button key={ov(o)} type="button" aria-pressed={freqValue === ov(o)} onClick={() => setFrequency(ov(o))}>{ol(o)}</button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* 4. Deliver to + Quotes from */}
+                    <div className="qf-g">
+                        <p className="qf-lb">Delivery and sellers</p>
+                        <div className="qf-tiles" ref={tilesRef}>
+                            <div className={`qf-slot${placeBad ? " bad" : ""}`} onClickCapture={() => setWhereOpen(false)}>
+                                <DeliverToBar variant="tile" />
+                            </div>
+                            <div className={`qf-slot${bad("supplierLocations") ? " bad" : ""}`}>
+                                <button
+                                    ref={whereBtnRef}
+                                    type="button"
+                                    className="qf-tile"
+                                    aria-haspopup="true"
+                                    aria-expanded={whereOpen}
+                                    aria-controls="qf-where-menu"
+                                    onClick={() => setWhereOpen((o) => !o)}
+                                >
+                                    <i className="qf-ic"><Globe size={17} strokeWidth={2.2} /></i>
+                                    <span><small>Quotes from</small><b>{whereText}</b></span>
+                                    <ChevronDown size={14} strokeWidth={2.6} style={{ color: "var(--q-mute)" }} />
+                                </button>
+                            </div>
+                            {whereOpen && (
+                                <div id="qf-where-menu" className="qf-menu" role="group" aria-label="Get prices from sellers in">
+                                    {whereOptions.map((o) => (
+                                        <button key={o.id} type="button" aria-pressed={where === o.id} onClick={() => chooseWhere(o.id)}>
+                                            <span><b>{o.label}</b><small>{o.hint}</small></span>
+                                            {where === o.id && <Check size={17} strokeWidth={3} />}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                        {where === "custom" && (
+                            <div className={`qf-loc${bad("supplierLocations") ? " bad" : ""}`}>
+                                <DispatchingLocationsPicker value={form.supplierLocations} onChange={(v) => set("supplierLocations", v)} />
                             </div>
                         )}
                     </div>
-                    {where === "custom" && (
-                        <div className={`qf-loc${bad("supplierLocations") ? " bad" : ""}`}>
-                            <DispatchingLocationsPicker value={form.supplierLocations} onChange={(v) => set("supplierLocations", v)} />
-                        </div>
-                    )}
+
+                    {error && <p className="qf-err" role="alert">{error}</p>}
+
+                    <button type="submit" className={`qf-go${sent ? " ok" : ""}`} disabled={submitting || uploading}>
+                        {submitting ? <Loader2 size={20} className="sh-spin" />
+                            : sent ? <><Check size={20} strokeWidth={3} />Sent to sellers</>
+                                : <>Get prices<span className="qf-go-i"><Send size={15} strokeWidth={2.4} /></span></>}
+                    </button>
+                    {/* <p className="qf-note"><Check size={13} strokeWidth={3} />Sellers see your request after a quick check.</p> */}
+                </form>
+
+                {/* Footer band of the same dark shell: status (tap to see the full list) + bulk upload */}
+                <div className="qf-foot">
+                    <p className="qf-lb">Your requests</p>
+                    <div className="qf-strip">
+                        <Link className="qf-st w" to="/buy/rfq" aria-label={`${openCount ?? 0} waiting for prices. Open your list`}>
+                            <i><Hourglass size={18} strokeWidth={2.2} /></i>
+                            <span><b>{openCount ?? "–"}</b><small>Waiting</small></span>
+                            <ChevronRight size={16} strokeWidth={2.6} />
+                        </Link>
+                        <Link className={`qf-st r${quotesTotal > 0 ? " new" : ""}`} to="/buy/rfq" aria-label={`${quotesTotal ?? 0} prices received. Compare them`}>
+                            <i><Inbox size={18} strokeWidth={2.2} /></i>
+                            <span><b>{quotesTotal ?? "–"}</b><small>{quotesTotal > 0 ? "To compare" : "Received"}</small></span>
+                            <ChevronRight size={16} strokeWidth={2.6} />
+                        </Link>
+                    </div>
+                    <button type="button" className="qf-bulk" onClick={() => setBulkOpen(true)}>
+                        <i className="qf-bi"><Upload size={16} strokeWidth={2.4} /></i>Upload bulk requirements
+                    </button>
                 </div>
-
-                {error && <p className="qf-err" role="alert">{error}</p>}
-
-                <button type="submit" className={`qf-go${sent ? " ok" : ""}`} disabled={submitting || uploading}>
-                    {submitting ? <Loader2 size={20} className="sh-spin" />
-                        : sent ? <><Check size={20} strokeWidth={3} />Sent to sellers</>
-                            : <>Get prices<span className="qf-go-i"><Send size={15} strokeWidth={2.4} /></span></>}
-                </button>
-                {/* <p className="qf-note"><Check size={13} strokeWidth={3} />Sellers see your request after a quick check.</p> */}
-            </form>
-
-            {/* Status (tap to see the full list) */}
-            <div className="qf-strip">
-                <Link className="qf-st w" to="/buy/rfq" aria-label={`${openCount ?? 0} waiting for prices. Open your list`}>
-                    <i><Hourglass size={18} strokeWidth={2.2} /></i>
-                    <span><b>{openCount ?? "–"}</b><small>Waiting</small></span>
-                    <ChevronRight size={16} strokeWidth={2.6} />
-                </Link>
-                <Link className={`qf-st r${quotesTotal > 0 ? " new" : ""}`} to="/buy/rfq" aria-label={`${quotesTotal ?? 0} prices received. Compare them`}>
-                    <i><Inbox size={18} strokeWidth={2.2} /></i>
-                    <span><b>{quotesTotal ?? "–"}</b><small>{quotesTotal > 0 ? "To compare" : "Received"}</small></span>
-                    <ChevronRight size={16} strokeWidth={2.6} />
-                </Link>
             </div>
-
-            <button type="button" className="qf-bulk" onClick={() => setBulkOpen(true)}>
-                <i className="qf-bi"><Upload size={16} strokeWidth={2.4} /></i>Upload bulk requirements
-            </button>
 
             {createPortal(
                 <AnimatePresence>
