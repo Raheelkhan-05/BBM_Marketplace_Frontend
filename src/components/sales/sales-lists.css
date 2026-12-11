@@ -1,0 +1,1063 @@
+/* src/components/sales/sales-lists.css: self-contained, everything is prefixed `lx-` and needs no other stylesheet. */
+
+/* ---------- page pieces ---------- */
+.lx-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap
+}
+
+.lx-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 2px;
+    min-width: 0
+}
+
+.lx-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #5b6672;
+    flex: none
+}
+
+.lx-rail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1;
+    min-width: 0;
+    padding: 3px 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch
+}
+
+.lx-rail::-webkit-scrollbar {
+    display: none
+}
+
+.lx-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding: 3px 6px 3px 9px;
+    margin-left: 4px;
+    border: 1px dashed rgba(20, 27, 34, .22);
+    border-radius: 999px
+}
+
+.lx-seg-l {
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #5b6672
+}
+
+.lx-all,
+.lx-manage {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid rgba(20, 27, 34, .14);
+    background: #fff;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #141b22
+}
+
+.lx-all.on {
+    background: #0a2730;
+    color: #fff;
+    border-color: transparent
+}
+
+.lx-all:hover,
+.lx-manage:hover {
+    background: rgba(20, 27, 34, .05)
+}
+
+.lx-all.on:hover {
+    background: #0a2730
+}
+
+.lx-empty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    border: 1px dashed rgba(20, 27, 34, .28);
+    background: transparent;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #141b22
+}
+
+.lx-empty:hover {
+    background: rgba(20, 27, 34, .04)
+}
+
+@media(max-width:520px) {
+
+    .lx-manage span,
+    .lx-lead {
+        display: none
+    }
+}
+
+.lx-chip {
+    --lc: #114072;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid color-mix(in srgb, var(--lc) 35%, transparent);
+    background: color-mix(in srgb, var(--lc) 9%, #fff);
+    color: color-mix(in srgb, var(--lc) 70%, #000);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .12s, transform .12s
+}
+
+.lx-chip:active {
+    transform: scale(.96)
+}
+
+.lx-chip .n {
+    font-size: 11px;
+    font-weight: 800;
+    opacity: .7
+}
+
+.lx-chip.on {
+    background: var(--lc);
+    border-color: var(--lc);
+    color: #fff
+}
+
+.lx-chip.sm {
+    padding: 3px 9px;
+    font-size: 12px
+}
+
+.lx-chip.static {
+    cursor: default
+}
+
+.lx-chip.static:active {
+    transform: none
+}
+
+.lx-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--lc, #114072);
+    flex: none;
+    display: inline-block
+}
+
+.lx-chip.on .lx-dot {
+    background: #fff
+}
+
+.lx-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 4px 2px
+}
+
+.lx-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #5b6672;
+    text-transform: uppercase;
+    letter-spacing: .04em
+}
+
+.lx-more {
+    font-size: 12px;
+    font-weight: 700;
+    color: #5b6672
+}
+
+.lx-add {
+    border: 1px dashed rgba(20, 27, 34, .35);
+    background: transparent;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #141b22
+}
+
+.lx-add:hover {
+    background: rgba(20, 27, 34, .06)
+}
+
+.lx-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px
+}
+
+.lx-li {
+    position: relative
+}
+
+.lx-li.selecting {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 4px
+}
+
+.lx-li.selecting>*:not(.lx-cb) {
+    grid-column: 2
+}
+
+.lx-cb {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    align-self: start;
+    margin-top: 18px;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    border: 2px solid rgba(20, 27, 34, .35);
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #fff;
+    padding: 0
+}
+
+.lx-cb.on {
+    background: #0a2730;
+    border-color: #0a2730
+}
+
+.lx-cb:disabled {
+    opacity: .35;
+    cursor: not-allowed
+}
+
+.lx-li.picked>a {
+    outline: 2px solid #0a2730;
+    outline-offset: -2px;
+    border-radius: 14px
+}
+
+.lx-li.locked {
+    opacity: .65
+}
+
+.lx-selbar {
+    position: sticky;
+    bottom: calc(var(--gs-nav-h, 76px) + 10px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    background: #0a2730;
+    color: #fff;
+    border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .28)
+}
+
+.lx-selbar b {
+    font-size: 16px
+}
+
+.lx-selbar .sp {
+    flex: 1
+}
+
+.lx-selbar .lx-link {
+    color: #fff;
+    text-decoration: underline
+}
+
+@media(min-width:900px) {
+    .lx-selbar {
+        bottom: 16px
+    }
+}
+
+/* ---------- shared controls (used inside the sheets) ---------- */
+.lx-ov,
+.lx-ov * {
+    box-sizing: border-box
+}
+
+.lx-link {
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #114072;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 0;
+    text-decoration: none
+}
+
+.lx-link:hover {
+    text-decoration: underline
+}
+
+.lx-link.center {
+    align-self: center
+}
+
+.lx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(20, 27, 34, .18);
+    background: #fff;
+    color: #141b22;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap
+}
+
+.lx-btn:hover {
+    background: rgba(20, 27, 34, .05)
+}
+
+.lx-btn.pri {
+    background: #114072;
+    border-color: #114072;
+    color: #fff
+}
+
+.lx-btn.pri:hover {
+    background: #0d3560
+}
+
+.lx-btn.bad {
+    background: #d2462b;
+    border-color: #d2462b;
+    color: #fff
+}
+
+.lx-btn.block {
+    width: 100%;
+    min-height: 48px;
+    font-size: 15px
+}
+
+.lx-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed
+}
+
+.lx-in {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(20, 27, 34, .2);
+    background: #fff;
+    color: #141b22;
+    font: inherit;
+    font-size: 16px;
+    outline: none
+}
+
+.lx-in:focus {
+    border-color: #114072;
+    box-shadow: 0 0 0 3px rgba(17, 64, 114, .15)
+}
+
+.lx-lab {
+    font-size: 12px;
+    font-weight: 800;
+    color: #5b6672;
+    display: block;
+    margin-top: 2px
+}
+
+.lx-lab i,
+.lx-grp label i {
+    font-style: normal;
+    font-weight: 600
+}
+
+.lx-hint {
+    font-size: 13px;
+    color: #5b6672;
+    margin: 8px 0;
+    line-height: 1.45
+}
+
+.lx-help {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    margin: 0;
+    font-size: 12.5px;
+    color: #5b6672;
+    line-height: 1.4
+}
+
+.lx-help svg {
+    flex: none;
+    margin-top: 2px
+}
+
+.lx-ell {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lx-spin {
+    animation: lxspin .8s linear infinite
+}
+
+.lx-alert {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 600;
+    margin: 0 0 8px
+}
+
+.lx-alert svg {
+    flex: none;
+    margin-top: 1px
+}
+
+.lx-alert.warn {
+    background: #fff4d6;
+    color: #7a4b00
+}
+
+.lx-alert.err {
+    background: #fdeceb;
+    color: #9b2c1a
+}
+
+.lx-alert.ok {
+    background: #e4f5ec;
+    color: #0e6b43
+}
+
+/* ---------- sheet ---------- */
+.lx-ov {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(10, 20, 28, .5);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    animation: lxfade .15s ease-out;
+    font-family: inherit;
+    color: #141b22;
+    line-height: 1.35
+}
+
+.lx-ov.out {
+    opacity: 0;
+    transition: opacity .15s
+}
+
+.lx-sheet {
+    width: 100%;
+    max-width: 540px;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, .25);
+    animation: lxup .2s cubic-bezier(.2, .8, .2, 1)
+}
+
+.lx-ov.out .lx-sheet {
+    transform: translateY(24px);
+    transition: transform .15s
+}
+
+@media(min-width:640px) {
+    .lx-ov {
+        align-items: center;
+        padding: 24px
+    }
+
+    .lx-sheet {
+        border-radius: 20px;
+        max-height: min(80dvh, 720px)
+    }
+}
+
+.lx-sh-h {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px 10px
+}
+
+.lx-sh-h h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: #141b22
+}
+
+.lx-sh-h p {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: #5b6672
+}
+
+.lx-x {
+    border: 0;
+    background: rgba(20, 27, 34, .07);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #141b22;
+    flex: none
+}
+
+.lx-sh-b {
+    padding: 4px 18px 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex: 1;
+    min-height: 0
+}
+
+.lx-sh-f {
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(20, 27, 34, .09);
+    display: flex;
+    flex-direction: column;
+    gap: 4px
+}
+
+.lx-foot-r {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px
+}
+
+/* ---------- picker ---------- */
+.lx-create {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 4px 0 6px
+}
+
+.lx-createrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1.5px dashed #114072;
+    background: rgba(17, 64, 114, .07);
+    color: #114072;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: left
+}
+
+.lx-createrow:hover {
+    background: rgba(17, 64, 114, .12)
+}
+
+.lx-grp {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(20, 27, 34, .04)
+}
+
+.lx-grp label {
+    font-size: 12px;
+    font-weight: 800;
+    color: #5b6672
+}
+
+.lx-ideas>div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.lx-idea {
+    border: 1px solid rgba(20, 27, 34, .18);
+    background: #fff;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #141b22
+}
+
+.lx-idea:hover {
+    background: rgba(20, 27, 34, .05)
+}
+
+.lx-sec {
+    margin-top: 12px;
+    padding: 0
+}
+
+.lx-sec.target {
+    outline: 2px solid rgba(17, 64, 114, .35);
+    outline-offset: 4px;
+    border-radius: 12px
+}
+
+.lx-sec h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #5b6672
+}
+
+.lx-sec h3 small,
+.lx-msec>h3 small {
+    margin-left: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+    background: rgba(20, 27, 34, .07);
+    padding: 1px 7px;
+    border-radius: 999px
+}
+
+.lx-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: 1px solid rgba(20, 27, 34, .2);
+    background: #fff;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+    cursor: pointer;
+    color: #141b22
+}
+
+.lx-opt {
+    --lc: #114072;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 10px 8px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    color: #141b22;
+    min-height: 48px
+}
+
+.lx-opt:hover {
+    background: rgba(20, 27, 34, .05)
+}
+
+.lx-opt:active {
+    background: rgba(20, 27, 34, .09)
+}
+
+.lx-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    border: 2px solid rgba(20, 27, 34, .3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: #fff;
+    transition: background .12s, border-color .12s
+}
+
+.lx-opt.excl .lx-mark {
+    border-radius: 50%
+}
+
+.lx-opt.all .lx-mark,
+.lx-opt.some .lx-mark {
+    background: var(--lc);
+    border-color: var(--lc)
+}
+
+.lx-opt-t {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column
+}
+
+.lx-opt-t b {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lx-opt-t small {
+    font-size: 12px;
+    color: #8a5a00;
+    font-weight: 600
+}
+
+.lx-opt-c {
+    font-size: 12px;
+    font-weight: 700;
+    color: #5b6672
+}
+
+/* ---------- manager ---------- */
+.lx-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 4px 0 8px
+}
+
+.lx-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: rgba(20, 27, 34, .06);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #141b22
+}
+
+.lx-tabs button.on {
+    background: #141b22;
+    color: #fff
+}
+
+.lx-blank {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: center;
+    text-align: center;
+    padding: 22px 10px;
+    border: 1px dashed rgba(20, 27, 34, .25);
+    border-radius: 14px;
+    margin: 10px 0;
+    color: #5b6672;
+    font-size: 14px
+}
+
+.lx-blank b {
+    color: #141b22;
+    font-size: 15px
+}
+
+.lx-msec {
+    margin-top: 12px
+}
+
+.lx-msec>h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #5b6672
+}
+
+.lx-msec.group {
+    border: 1px solid rgba(20, 27, 34, .12);
+    border-radius: 14px;
+    padding: 10px 10px 6px
+}
+
+.lx-msec ul {
+    list-style: none;
+    margin: 0;
+    padding: 0
+}
+
+.lx-mrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    --lc: #114072
+}
+
+.lx-mrow-n {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lx-mrow-a {
+    display: inline-flex;
+    gap: 2px
+}
+
+.lx-mrow-a button {
+    border: 0;
+    background: transparent;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #475569
+}
+
+.lx-mrow-a button:hover {
+    background: rgba(20, 27, 34, .08);
+    color: #141b22
+}
+
+.lx-askbox {
+    margin: 2px 0 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #fdeceb
+}
+
+.lx-askbox p {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #9b2c1a;
+    line-height: 1.4
+}
+
+.lx-askbox p svg {
+    flex: none;
+    margin-top: 1px
+}
+
+.lx-askbox div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px
+}
+
+.lx-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    margin: 6px 0;
+    border-radius: 14px;
+    background: rgba(20, 27, 34, .04)
+}
+
+.lx-form-a {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px
+}
+
+.lx-sw {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+.lx-sw-b {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: inset 0 0 0 2px #fff
+}
+
+.lx-sw-b.on {
+    border-color: #141b22
+}
+
+/* ---------- history ---------- */
+.lx-hist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px
+}
+
+.lx-hist ul {
+    list-style: none;
+    margin: 0;
+    padding: 0
+}
+
+.lx-hist h4 {
+    margin: 12px 0 4px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #5b6672
+}
+
+.lx-hist li p {
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 6px 0;
+    font-size: 14px;
+    line-height: 1.4;
+    border-bottom: 1px solid rgba(20, 27, 34, .06)
+}
+
+.lx-hist time {
+    flex: none;
+    width: 62px;
+    font-size: 12px;
+    color: #5b6672;
+    padding-top: 1px
+}
+
+.lx-hist li p span {
+    min-width: 0;
+    overflow-wrap: anywhere
+}
+
+@keyframes lxfade {
+    from {
+        opacity: 0
+    }
+
+    to {
+        opacity: 1
+    }
+}
+
+@keyframes lxup {
+    from {
+        transform: translateY(40px);
+        opacity: .6
+    }
+
+    to {
+        transform: none;
+        opacity: 1
+    }
+}
+
+@keyframes lxspin {
+    to {
+        transform: rotate(360deg)
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .lx-ov,
+    .lx-sheet {
+        animation: none
+    }
+
+    .lx-spin {
+        animation-duration: 2s
+    }
+}

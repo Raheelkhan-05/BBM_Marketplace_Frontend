@@ -1,4 +1,4 @@
-// List with the heat + city filters, heat update, past-enquiry history, and an entry post that always carries replyTo / duration.
+// List with the heat + city + list filters, heat update, past-enquiry history, and an entry post that always carries replyTo / duration.
 import * as api from "./api.js";
 const API_BASE = api.API_BASE || import.meta.env?.VITE_API_BASE_URL || "/api";
 
@@ -22,8 +22,9 @@ async function call(path, { token, method = "GET", body, params, signal } = {}) 
 }
 
 // cities: "Surat|Rajkot|__none" ("|" separated city names, "__none" = enquiries without a city)
-export const fetchThreadList = (token, { q, status, heat, cities, limit, offset, signal } = {}) =>
-    call("/threads", { token, signal, params: { q, status, heat, cities, limit, offset } });
+// lists:  "id1,id2" (any of these lists)
+export const fetchThreadList = (token, { q, status, heat, cities, lists, limit, offset, signal } = {}) =>
+    call("/threads", { token, signal, params: { q, status, heat, cities, lists, limit, offset } });
 // { success, cities: [{ name, count }], none: number }
 export const fetchThreadCities = (token, signal) => call("/threads/cities", { token, signal });
 // Past enquiries of one customer (by GST number, else by name). { success, items, total, hasMore }

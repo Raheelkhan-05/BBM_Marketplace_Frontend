@@ -1,21 +1,28 @@
 // src/pages/SalesMonitorEnquiriesPage.jsx: /sales/monitor/enquiries
 // Every enquiry of the company, same look as the salesperson's list, plus who created it, who updated it last,
-// the lead heat (Hot / Warm / Cold / Dead) and a heat filter.
-import { memo } from "react";
+// the lead heat (Hot / Warm / Cold / Dead), a heat filter, and the COMPANY's lists: admins create and manage them
+// here ("Manage"), filter by them (with or without an employee picked) and read the list history.
+import { memo, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Receipt, Inbox, Loader2, Trophy, XCircle, Bell, PhoneCall } from "lucide-react";
+import { Receipt, Inbox, Loader2, Trophy, XCircle, Bell, PhoneCall, History } from "lucide-react";
 import { dateTime, listTime, qty } from "../components/sales/salesThreadFmt.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import useMonitorFilters from "../hooks/useMonitorFilters.js";
 import useMonitorList from "../hooks/useMonitorList.js";
 import { fetchMonitorEnquiries } from "../utils/salesMonitorListApi.js";
+import { fetchAdminListHistory } from "../utils/salesListsApi.js";
+import useSalesLists from "../hooks/useSalesLists.js";
 import MonitorFilters from "../components/team/monitor/MonitorFilters.jsx";
 import { HEATS, HeatBadge } from "../components/sales/salesHeat.jsx";
+import SalesListFilter from "../components/sales/lists/SalesListFilter.jsx";
+import SalesListManager from "../components/sales/lists/SalesListManager.jsx";
+import { ListChip } from "../components/sales/lists/ListUi.jsx";
 import "../components/sales/sales-threads.css";
 import "../components/sales/sales-threads.cold.css";
 import "../components/sales/sales-chat.css";
 import "../components/sales/sales-heat.css";
+import "../components/sales/sales-lists.css";
 import "../components/team/monitor/monitor-lists.css";
 
 const TABS = [["", "All", "all"], ["unread", "Unread", "unread"], ["open", "Open", "open"], ["reminder", "Reminders", "reminder"], ["cold", "Cold calls", "cold"], ["won", "Won", "won"], ["lost", "Lost", "lost"]];
@@ -29,7 +36,6 @@ const Row = memo(function Row({ t, from }) {
     const differs = !!t.lastUpdatedByName && (t.lastUpdatedById ? t.lastUpdatedById !== t.createdById : t.lastUpdatedByName !== t.createdByName);
     const unread = t.unread > 0 ? t.unread : 0;
     const mentions = unread > 0 ? t.mentions || 0 : 0;
-
 
     return (
         <li>
@@ -52,6 +58,11 @@ const Row = memo(function Row({ t, from }) {
                         <span>{cold ? "Logged by" : "Created by"} <b>{t.createdByName || "Unknown"}</b></span>
                         {differs && <span className="upd">Updated by <b>{t.lastUpdatedByName}</b></span>}
                     </span>
+                    {t.lists?.length > 0 && (
+                        <span className="lx-tags" aria-label="Lists">
+                            {t.lists.map((l) => <ListChip key={l.id} l={l} small />)}
+                        </span>
+                    )}
                     {t.lastPreview && <span className="st-row-4" style={unread ? { fontWeight: 700, color: "var(--ml-ink)" } : undefined}>{t.lastPreview}</span>}
                     <span className="st-row-3">
                         <small>{cold ? "Logged" : "Posted"} {dateTime(t.createdAt)}</small>
@@ -81,6 +92,18 @@ export default function SalesMonitorEnquiriesPage() {
     const sentinelRef = useInfiniteScrollSentinel(list.loadMore, { lookahead: 600, disabled: list.loading || list.loadingMore || !list.hasMore });
     const from = `${loc.pathname}${loc.search}`;
     const hc = list.heatCounts;   // only shown once the server sends them
+
+    // The company's lists. Counts follow the employee filter (whole company when "Everyone").
+    const L = useSalesLists(token, { admin: true, actorId: f.actorId });
+    const [mgr, setMgr] = useState(null);           // "lists" | "history" while the manager is open
+    const historyLoad = useCallback((p) => fetchAdminListHistory(token, { ...p, actorId: f.actorId }), [token, f.actorId]);
+
+    // a list deleted (here or by another admin) must not stay selected as a filter
+    const { setLists } = f;
+    useEffect(() => {
+        if (!L.ready) return;
+        setLists((cur) => { const n = cur.filter((id) => L.byId.has(id)); return n.length === cur.length ? cur : n; });
+    }, [L.ready, L.byId, setLists]);
 
     return (
         <div className="gd st-listpage ml-page">
@@ -112,6 +135,13 @@ export default function SalesMonitorEnquiriesPage() {
                 </button>
             </div>
 
+            <SalesListFilter groups={L.groups} lists={L.lists} ready={L.ready} value={f.lists} onChange={f.setLists} onManage={() => setMgr("lists")} />
+            {L.ready && L.lists.length > 0 && (
+                <button type="button" className="lx-link" style={{ marginTop: 4 }} onClick={() => setMgr("history")}>
+                    <History size={14} />List activity{f.actorId ? " of this employee" : ""}
+                </button>
+            )}
+
             {!list.loading && !list.error && <p className="gd-note">{list.total} enquir{list.total === 1 ? "y" : "ies"}</p>}
 
             {list.loading && list.items.length === 0 ? (
@@ -122,7 +152,7 @@ export default function SalesMonitorEnquiriesPage() {
                 <div className="st-empty-card" style={{ marginTop: 10 }}>
                     <Inbox size={22} />
                     <b>No enquiries found</b>
-                    Try another date range, employee, heat or search.
+                    Try another date range, employee, heat, list or search.
                     {f.filtered && <button type="button" className="st-btn" onClick={f.reset}>Reset filters</button>}
                 </div>
             )}
@@ -130,6 +160,11 @@ export default function SalesMonitorEnquiriesPage() {
             {list.loadingMore && <p className="st-more" aria-live="polite"><Loader2 size={16} className="st-spin" />Loading more…</p>}
             {!list.loading && list.error && <div className="st-empty-card"><b>{list.error}</b><button type="button" className="st-btn" onClick={list.reload}>Try again</button></div>}
             {list.hasMore && !list.loading && <div ref={sentinelRef} style={{ height: 4 }} />}
+
+            {mgr && (
+                <SalesListManager L={L} loadHistory={historyLoad} initialTab={mgr}
+                    onClose={() => { setMgr(null); list.reload(); }} />
+            )}
         </div>
     );
 }
