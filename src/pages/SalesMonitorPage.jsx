@@ -319,7 +319,7 @@ export default function SalesMonitorPage() {
                             {k && <span className="sm-dot" style={{ background: MOD_COLOR[k] }} />}{t}
                         </button>
                     ))}
-                    <button type="button" className={`sm-chip brk${idleOnly ? " on" : ""}`} aria-pressed={idleOnly} onClick={() => setIdleOnly((v) => !v)}>
+                    <button type="button" className={`sm-chip ${idleOnly ? "on" : ""}`} style={{ color: "#f00" }} aria-pressed={idleOnly} onClick={() => setIdleOnly((v) => !v)}>
                         <Clock size={12} />Long breaks only
                     </button>
                 </div>

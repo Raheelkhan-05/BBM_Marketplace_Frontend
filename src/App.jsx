@@ -72,7 +72,8 @@ const GrowWalletPage = lazy(() => import("./pages/GrowWalletPage.jsx"));
 const GrowStorePage = lazy(() => import("./pages/GrowStorePage.jsx"));
 const GrowChatPage = lazy(() => import("./pages/GrowChatPage.jsx"));
 const GrowTransportPage = lazy(() => import("./pages/GrowTransportPage.jsx"));
-const GrowDashboardPage = lazy(() => import("./pages/GrowDashboardPage.jsx"));
+// const GrowDashboardPage = lazy(() => import("./pages/GrowDashboardPage.jsx"));
+const GrowDashboardPage = lazy(() => import("./pages/SellDashboardPage.jsx"));
 const GrowCustomersPage = lazy(() => import("./pages/GrowCustomersPage.jsx"));
 const GrowQuoteProductPage = lazy(() => import("./pages/GrowQuoteProductPage.jsx"));
 const JoinTeamPage = lazy(() => import("./pages/JoinTeamPage.jsx"));
@@ -224,7 +225,7 @@ function App() {
                   </Route>
 
                   <Route element={<GrowSellerRoot />}>
-                    <Route path="/sell/dashboard" element={<GrowDashboardPage />} />
+                    <Route path="/sell/dashboard/*" element={<GrowDashboardPage />} />
                     <Route path="/sell/enquiries" element={<GrowEnquiriesPage />} />
                     <Route path="/sell/transport" element={<GrowTransportPage />} />
                     <Route path="/sell/chat/:conversationId?" element={<GrowChatPage />} />
@@ -242,6 +243,10 @@ function App() {
                     <Route path="/sell/ads" element={<GrowAdsPage />} />
                   </Route>
 
+                  <Route element={<SalesMonitorLayout />}>
+                    <Route path="/sales/monitor/*" element={<SalesMonitorRoutes />} />
+                  </Route>
+
                   <Route path="/buy" element={<SaveLayout />}>
                     <Route index element={<SaveEntry />} />
                     <Route path="dashboard" element={<SaveDashboardPage />} />
@@ -252,10 +257,6 @@ function App() {
                     <Route path="orders/:id" element={<SaveOrderDetailPage />} />
                     <Route path="cart" element={<SaveCartPage />} />
                     <Route path="credit" element={<SaveCreditPage />} />
-                  </Route>
-
-                  <Route element={<SalesMonitorLayout />}>
-                    <Route path="/sales/monitor/*" element={<SalesMonitorRoutes />} />
                   </Route>
 
                   <Route path="/sales" element={<SalesLayout />}>

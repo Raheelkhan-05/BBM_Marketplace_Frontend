@@ -1,0 +1,54 @@
+/* The team monitor inside the Sell module. Every rule is scoped to .ml-embed. */
+.ml-embed {
+    position: relative;
+    z-index: 0;
+    display: flow-root;
+    width: 100%;
+    max-width: 1260px;
+    margin: 0 auto;
+    font: 500 16px/1.5 "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #08222B;
+}
+
+.ml-embed .ml-bar {
+    margin-top: 12px;
+}
+
+/* One bottom gap only (the wrapper's). */
+.ml-embed .sm-page,
+.ml-embed .ml-page {
+    max-width: none;
+    padding-bottom: 0;
+}
+
+/* Nothing sticks underneath the Sell navbar. */
+.ml-embed .sm-day h3,
+.ml-embed .sm-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+}
+
+/* Spacing that the shared Grow reset would otherwise remove. */
+.ml-embed .sm-note,
+.ml-embed .gd-note {
+    margin: 10px 2px 6px;
+}
+
+.ml-embed .st-more {
+    margin-top: 10px;
+}
+
+/* Filter rows scroll edge to edge on phones. */
+@media (max-width: 759px) {
+
+    .ml-embed .sm-row,
+    .ml-embed .sm-chips,
+    .ml-embed .ml-chips,
+    .ml-embed .ml-page .st-tabs {
+        margin-left: -16px;
+        margin-right: -16px;
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}

@@ -1,15 +1,18 @@
-// src/pages/SalesMonitorRoutes.jsx: everything under /sales/monitor/*
-//   /sales/monitor                      activity feed
-//   /sales/monitor/enquiries            enquiries list
-//   /sales/monitor/enquiries/:threadId  full-page enquiry chat (has its own back button)
-//   /sales/monitor/orders               order book list
-//
-// Back button: one button on every tab. It always LEAVES the monitor and returns to the page the admin came from,
-// no matter how many tabs or chats they opened on the way. Tabs use `replace`, so they never pile up in history.
-import { lazy, useCallback, useRef } from "react";
-import { NavLink, Outlet, Route, Routes, useNavigate } from "react-router-dom";
-import { Activity, ArrowLeft, ClipboardList, Package, Users } from "lucide-react";
+// src/pages/SalesMonitorRoutes.jsx: the team activity monitor, inside the Sell module (/sell/dashboard/*).
+// Old /sales/monitor/* links redirect there. Only the full-page enquiry chat stays at
+// /sales/monitor/enquiries/:threadId.
+import { lazy, Suspense } from "react";
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Activity, ClipboardList } from "lucide-react";
+import "../components/growSeller/grow-modules.css";
 import "../components/team/monitor/monitor-lists.css";
+import "../components/team/monitor/monitor-embed.css";
+import "../components/sales/sales-threads.css";
+import "../components/sales/sales-threads.cold.css";
+import "../components/sales/sales-chat.css";
+import "../components/sales/sales-heat.css";
+import "../components/team/monitor/monitor-lists.css";
+
 
 const SalesMonitorPage = lazy(() => import("./SalesMonitorPage.jsx"));
 const SalesMonitorEnquiriesPage = lazy(() => import("./SalesMonitorEnquiriesPage.jsx"));
@@ -17,21 +20,16 @@ const SalesMonitorOrdersPage = lazy(() => import("./SalesMonitorOrdersPage.jsx")
 const SalesMonitorThreadPage = lazy(() => import("./SalesMonitorThreadPage.jsx"));
 const SalesMonitorTeamPage = lazy(() => import("./SalesMonitorTeamPage.jsx"));
 
+const BASE = "/sell/dashboard";
 const TABS = [
-    ["/sales/monitor", "Activity", Activity, true],
-    ["/sales/monitor/enquiries", "Enquiries", ClipboardList, false],
+    [BASE, "Activity", Activity, true],
+    [`${BASE}/enquiries`, "Enquiries", ClipboardList, false],
 ];
 
-// position of the current page in the browser history (react-router keeps it in history.state.idx)
-const histIdx = () => (typeof window !== "undefined" && Number.isInteger(window.history.state?.idx) ? window.history.state.idx : 0);
-
-function Shell({ onBack }) {
+function Shell() {
     return (
-        <div className="gd">
+        <div className="gk ml-embed">
             <div className="ml-bar">
-                <button type="button" className="ml-back" aria-label="Back" title="Back" onClick={onBack}>
-                    <ArrowLeft size={18} aria-hidden="true" />
-                </button>
                 <nav className="ml-nav" aria-label="Team activity sections">
                     {TABS.map(([to, label, Icon, end]) => (
                         <NavLink key={to} to={to} end={end} replace className={({ isActive }) => `ml-tab${isActive ? " on" : ""}`}>
@@ -40,31 +38,38 @@ function Shell({ onBack }) {
                     ))}
                 </nav>
             </div>
-            <Outlet />
+            <Suspense fallback={null}>
+                <Outlet />
+            </Suspense>
         </div>
     );
 }
 
-export default function SalesMonitorRoutes() {
-    const nav = useNavigate();
-    // remembered once, when the admin first lands anywhere inside the monitor (this component stays mounted for all sub-pages)
-    const entryIdx = useRef(histIdx());
+// Sends an old /sales/monitor/... address to the same page inside the Sell module.
+function ToSellModule() {
+    const { pathname, search, hash } = useLocation();
+    return <Navigate to={`${pathname.replace("/sales/monitor", BASE)}${search}${hash}`} replace />;
+}
 
-    const leave = useCallback(() => {
-        const steps = histIdx() - entryIdx.current + 1;          // pages visited inside the monitor + the entry page itself
-        if (entryIdx.current > 0 && steps > 0) nav(-steps);      // back to where they came from
-        else nav("/home", { replace: true });                    // opened directly (bookmark / new tab): go home
-    }, [nav]);
+export default function SalesMonitorRoutes({ embedded = false }) {
+    if (!embedded) {
+        return (
+            <Routes>
+                <Route path="enquiries/:threadId" element={<SalesMonitorThreadPage />} />
+                <Route path="*" element={<ToSellModule />} />
+            </Routes>
+        );
+    }
 
     return (
         <Routes>
-            <Route element={<Shell onBack={leave} />}>
+            <Route element={<Shell />}>
                 <Route index element={<SalesMonitorPage />} />
                 <Route path="enquiries" element={<SalesMonitorEnquiriesPage />} />
                 <Route path="orders" element={<SalesMonitorOrdersPage />} />
                 <Route path="team" element={<SalesMonitorTeamPage />} />
             </Route>
-            <Route path="enquiries/:threadId" element={<SalesMonitorThreadPage />} />
+            <Route path="enquiries/:threadId" element={<Navigate to="/sales/monitor/enquiries" replace />} />
         </Routes>
     );
 }
