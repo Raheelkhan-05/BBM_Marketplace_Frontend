@@ -1,6 +1,8 @@
 // src/pages/SalesMonitorRoutes.jsx: the team activity monitor, inside the Sell module (/sell/dashboard/*).
 // Old /sales/monitor/* links redirect there. Only the full-page enquiry chat stays at
 // /sales/monitor/enquiries/:threadId.
+//
+// Tabs: Enquiries (first, the default landing view of /sell/dashboard) and Activity (/sell/dashboard/activity).
 import { lazy, Suspense } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, ClipboardList } from "lucide-react";
@@ -11,7 +13,6 @@ import "../components/sales/sales-threads.css";
 import "../components/sales/sales-threads.cold.css";
 import "../components/sales/sales-chat.css";
 import "../components/sales/sales-heat.css";
-import "../components/team/monitor/monitor-lists.css";
 
 
 const SalesMonitorPage = lazy(() => import("./SalesMonitorPage.jsx"));
@@ -21,9 +22,10 @@ const SalesMonitorThreadPage = lazy(() => import("./SalesMonitorThreadPage.jsx")
 const SalesMonitorTeamPage = lazy(() => import("./SalesMonitorTeamPage.jsx"));
 
 const BASE = "/sell/dashboard";
+// Order matters: Enquiries first, then Activity.
 const TABS = [
-    [BASE, "Activity", Activity, true],
     [`${BASE}/enquiries`, "Enquiries", ClipboardList, false],
+    [`${BASE}/activity`, "Activity", Activity, false],
 ];
 
 function Shell() {
@@ -46,9 +48,13 @@ function Shell() {
 }
 
 // Sends an old /sales/monitor/... address to the same page inside the Sell module.
+// The old bare /sales/monitor was the Activity page, so it maps to /sell/dashboard/activity
+// (the bare /sell/dashboard now lands on Enquiries).
 function ToSellModule() {
     const { pathname, search, hash } = useLocation();
-    return <Navigate to={`${pathname.replace("/sales/monitor", BASE)}${search}${hash}`} replace />;
+    let target = pathname.replace("/sales/monitor", BASE);
+    if (target === BASE || target === `${BASE}/`) target = `${BASE}/activity`;
+    return <Navigate to={`${target}${search}${hash}`} replace />;
 }
 
 export default function SalesMonitorRoutes({ embedded = false }) {
@@ -64,8 +70,10 @@ export default function SalesMonitorRoutes({ embedded = false }) {
     return (
         <Routes>
             <Route element={<Shell />}>
-                <Route index element={<SalesMonitorPage />} />
+                {/* Pressing Sell lands on bare /sell/dashboard: open Enquiries by default. */}
+                <Route index element={<Navigate to="enquiries" replace />} />
                 <Route path="enquiries" element={<SalesMonitorEnquiriesPage />} />
+                <Route path="activity" element={<SalesMonitorPage />} />
                 <Route path="orders" element={<SalesMonitorOrdersPage />} />
                 <Route path="team" element={<SalesMonitorTeamPage />} />
             </Route>
