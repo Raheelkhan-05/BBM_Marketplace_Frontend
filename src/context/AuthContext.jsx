@@ -25,8 +25,14 @@ function readSalesHint(token) {
     return c?.k === hintKey(token) ? !!c.s : null;
   } catch { return null; }
 }
-function writeSalesHint(token, isSales) {
-  try { localStorage.setItem(ROLE_HINT_KEY, JSON.stringify({ k: hintKey(token), s: !!isSales })); } catch { /* private mode */ }
+function readTasksHint(token) {
+  try {
+    const c = JSON.parse(localStorage.getItem(ROLE_HINT_KEY));
+    return !!token && c?.k === hintKey(token) && !!c.t;
+  } catch { return false; }
+}
+function writeSalesHint(token, isSales, isTasks) {
+  try { localStorage.setItem(ROLE_HINT_KEY, JSON.stringify({ k: hintKey(token), s: !!isSales, t: !!isTasks })); } catch { /* private mode */ }
 }
 function clearSalesHint() {
   try { localStorage.removeItem(ROLE_HINT_KEY); } catch { /* private mode */ }
@@ -110,7 +116,7 @@ export function AuthProvider({ children }) {
         };
         setProfile(next);
         const isSales = next.team?.role === "salesperson";
-        writeSalesHint(token, isSales);
+        writeSalesHint(token, isSales, next.team?.role === "custom");
         setSalesHint(isSales);
         return next;
       }
@@ -261,6 +267,7 @@ export function AuthProvider({ children }) {
   const isLoggedIn = !!session?.access_token;
   // Real profile wins; until it arrives, fall back to the hint so routing is instant.
   const isSalesperson = profile ? profile.team?.role === "salesperson" : salesHint === true;
+  const isTasksOnly = profile ? profile.team?.role === "custom" : readTasksHint(session?.access_token);
   // Do we know enough about the role to render a marketplace page safely?
   const roleResolved = !session?.access_token || !!profile || salesHint !== null || !profileLoading;
 
@@ -272,6 +279,7 @@ export function AuthProvider({ children }) {
         profile,
         initializing: profileLoading,
         isLoggedIn,
+        isTasksOnly,
         effectiveLoggedIn: isLoggedIn,
         isImpersonating: !!impersonation,
         impersonation,

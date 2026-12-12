@@ -26,6 +26,7 @@ export default function SalesLayout() {
     useOrderBookToast(say, "sales");
 
     const onThread = THREAD_PATH.test(pathname);
+    const isTasks = profile?.team?.role === "custom";
     const logoUrl = profile?.businessProfile?.logo_url || "";
     useEffect(() => { setLogoFailed(false); }, [logoUrl]);
 
@@ -56,7 +57,7 @@ export default function SalesLayout() {
                 </div></div>
             );
     }
-    if (profile.team?.role !== "salesperson") return <Navigate to="/home" replace />;
+    if (!["salesperson", "custom"].includes(profile.team?.role)) return <Navigate to="/home" replace />;
 
     const bp = profile.businessProfile;
     const company = toTitleCase(bp?.display_name || bp?.trade_name || bp?.legal_name || "Your company");
@@ -78,7 +79,7 @@ export default function SalesLayout() {
                 <div className="gs-hd-in">
                     <div className="gs-brand">
                         <img src="/Logo.png" alt="" />
-                        <div className="gs-co"><b>BBM</b><small>Sales</small></div>
+                        <div className="gs-co"><b>BBM</b><small>{isTasks ? "Tasks" : "Sales"}</small></div>
                     </div>
 
                     <div className="gs-menu" ref={menuRef}>
@@ -98,8 +99,8 @@ export default function SalesLayout() {
                                 <div className="gs-pop-top">
                                     {mark("lg")}
                                     <div className="gs-pop-who">
-                                        <b>{me || "Salesperson"}</b>
-                                        <small>{company}</small>
+                                        <b>{me || (isTasks ? "Team member" : "Salesperson")}</b>
+                                        <small>{isTasks && profile.team.roleName ? `${profile.team.roleName} · ${company}` : company}</small>
                                     </div>
                                 </div>
                                 <button type="button" role="menuitem" className="gs-out" onClick={() => { setMenu(false); signOut(); }}>
@@ -112,7 +113,7 @@ export default function SalesLayout() {
             </header>
 
             {/* Hidden inside an open enquiry / task so the thread's own back / action / composer controls are never covered. */}
-            {!onThread && <SalesTabs />}
+            {!onThread && !isTasks && <SalesTabs />}
 
             <main className={`gs-main${onThread ? " is-thread" : ""}`}>
                 <Suspense fallback={<div className="gk-skel" style={{ height: 140, marginTop: 24 }} aria-busy="true" />}>

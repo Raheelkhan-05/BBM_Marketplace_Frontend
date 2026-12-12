@@ -32,7 +32,7 @@ const CAT_LABEL = {
 };
 
 const ROLE_PHRASE = { admin: "an admin", member: "a member", salesperson: "a salesperson" };
-const roleLabel = (m) => (m.isOwner ? "Owner" : m.role === "admin" ? "Admin" : m.role === "salesperson" ? "Salesperson" : "Member");
+const roleLabel = (m) => (m.isOwner ? "Owner" : m.role === "admin" ? "Admin" : m.role === "salesperson" ? "Salesperson" : m.role === "custom" ? m.roleName || "Custom" : "Member");
 
 
 const MAX_KEEP = 300; // rows kept in memory; older ones come back via "Show older activity"
@@ -231,6 +231,7 @@ export function PeopleView({ token, data, isAdmin, reload }) {
     const [sending, setSending] = useState(false);
     const [role, setRole] = useState("member");
     const [error, setError] = useState("");
+    const [roleName, setRoleName] = useState("");
     const [sent, setSent] = useState(null); // { link, delivered, label }
     const [copied, setCopied] = useState(false);
     const [pending, setPending] = useState(null); // { id, type: "role" | "remove", role? }
@@ -248,7 +249,7 @@ export function PeopleView({ token, data, isAdmin, reload }) {
         e?.preventDefault();
         if (inFlight.current || !value.trim()) return;
         inFlight.current = true; setSending(true); setError(""); setSent(null);
-        const res = await createTeamInvite(token, value.trim(), role);
+        const res = await createTeamInvite(token, value.trim(), role, roleName);
         inFlight.current = false; setSending(false);
         if (!res.success) { setError(res.message || "Couldn't send the invite."); return; }
         setSent({ link: res.link, delivered: res.delivered, label: res.invite.maskedValue });
@@ -271,9 +272,9 @@ export function PeopleView({ token, data, isAdmin, reload }) {
         if (!res.success) { setError(res.message || "Couldn't cancel the invite."); return; }
         reload();
     };
-    const changeRole = async (m, role) => {
+    const changeRole = async (m, role, name) => {
         setBusyId(m.userId); setError("");
-        const res = await setTeamMemberRole(token, m.userId, role);
+        const res = await setTeamMemberRole(token, m.userId, role, name);
         setBusyId(null); setPending(null);
         if (!res.success) { setError(res.message || "Couldn't change the role."); return; }
         reload();
@@ -305,12 +306,17 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                             <UserPlus className="h-4 w-4" style={{ color: C.secondary }} /> Add a teammate
                         </label>
                         <div role="group" aria-label="Role" className="mt-2 inline-flex gap-1 rounded-full p-0.5" style={{ background: C.tile }}>
-                            {[["member", "Team member"], ["salesperson", "Salesperson"]].map(([k, t]) => (
+                            {[["member", "Team member"], ["salesperson", "Salesperson"], ["custom", "Custom role"]].map(([k, t]) => (
                                 <button key={k} type="button" aria-pressed={role === k} onClick={() => setRole(k)}
                                     className="rounded-full px-3 py-1 text-[11.5px] font-bold tracking-wide"
                                     style={role === k ? { background: "#000", color: "#fff" } : { color: C.muted }}>{t}</button>
                             ))}
                         </div>
+                        {role === "custom" && (
+                            <input value={roleName} maxLength={30} onChange={(e) => { setRoleName(e.target.value); setError(""); }}
+                                placeholder="Role name, e.g. Accountant" aria-label="Role name"
+                                className="mt-2 h-10 w-full rounded-xl border bg-white px-3 text-[13.5px] font-semibold" style={{ borderColor: C.hair }} />
+                        )}
                         {role === "salesperson" && (
                             <p className="mt-1.5 text-[12px] font-medium leading-snug tracking-wide" style={{ color: C.muted }}>
                                 Gets a separate sales workspace with only their own customers.
@@ -402,9 +408,9 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                         const canRemove = isAdmin && !m.isOwner && (!!data.canManageRoles || m.role !== "admin");
                         const asking = pending?.id === m.userId ? pending : null;
                         const busy = busyId === m.userId;
-                        const roleOptions = m.role === "admin" ? [["member", "Make member"]]
-                            : m.role === "salesperson" ? [["member", "Make member"], ["admin", "Make admin"]]
-                                : [["admin", "Make admin"], ["salesperson", "Make salesperson"]];
+                        const roleOptions = (m.role === "admin" ? [["member", "Make member"]]
+                            : [["member", "Make member"], ["admin", "Make admin"], ["salesperson", "Make salesperson"]].filter(([r]) => r !== m.role))
+                            .concat([["custom", m.role === "custom" ? "Rename role" : "Give custom role"]]);
 
                         return (
                             <li key={m.userId} className="rounded-2xl border p-3" style={{ borderColor: C.hair }}>
@@ -423,14 +429,18 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2" style={{ borderColor: C.hair }}>
                                         {asking ? (
                                             <>
-                                                <span className="text-[11.5px] font-semibold tracking-wide" style={{ color: C.muted }}>
-                                                    {asking.type === "role"
-                                                        ? `Make ${firstName(m)} ${ROLE_PHRASE[asking.role]}?`
-                                                        : `Remove ${firstName(m)} from the team?`}
-                                                </span>
+                                                {asking.role === "custom" ? (
+                                                    <input autoFocus maxLength={30} placeholder="Role name" aria-label="Role name"
+                                                        value={asking.name} onChange={(e) => setPending({ ...asking, name: e.target.value })}
+                                                        className="h-8 rounded-lg border px-2 text-[12px] font-semibold" style={{ borderColor: C.hair }} />
+                                                ) : (
+                                                    <span className="text-[11.5px] font-semibold tracking-wide" style={{ color: C.muted }}>
+                                                        {asking.type === "role" ? `Make ${firstName(m)} ${ROLE_PHRASE[asking.role]}?` : `Remove ${firstName(m)} from the team?`}
+                                                    </span>
+                                                )}
                                                 <button
                                                     type="button" disabled={busy}
-                                                    onClick={() => (asking.type === "role" ? changeRole(m, asking.role) : remove(m))}
+                                                    onClick={() => (asking.type === "role" ? changeRole(m, asking.role, asking.name) : remove(m))}
                                                     className="rounded-full px-3 py-1 text-[11.5px] font-bold tracking-wide text-white disabled:opacity-60"
                                                     style={{ background: asking.type === "remove" ? C.red : C.secondary }}
                                                 >
@@ -443,7 +453,7 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                                         ) : (
                                             <>
                                                 {canRole && roleOptions.map(([r, t]) => (
-                                                    <button key={r} type="button" onClick={() => setPending({ id: m.userId, type: "role", role: r })}
+                                                    <button key={r} type="button" onClick={() => setPending({ id: m.userId, type: "role", role: r, name: m.roleName || "" })}
                                                         className="text-[11.5px] font-bold tracking-wide" style={{ color: C.secondary }}>{t}</button>
                                                 ))}
                                                 {canRemove && (

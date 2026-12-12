@@ -90,6 +90,7 @@ export default function JoinTeamPage() {
 
     const invitedByEmail = info?.channel === "email";
     const isSales = info?.role === "salesperson";
+    const isCustom = info?.role === "custom";
 
     const extraKind = invitedByEmail ? "mobile number" : "email address";
     const nameOk = name.trim().length >= 2;
@@ -122,7 +123,7 @@ export default function JoinTeamPage() {
         setStage("joining");
         try {
             await setAuthSession?.(res.token);
-            navigate(res.role === "salesperson" ? "/sales/dashboard" : "/home", { replace: true });
+            navigate(res.role === "custom" ? "/sales/tasks" : res.role === "salesperson" ? "/sales/dashboard" : "/home", { replace: true });
         } catch {
             setBusy(false);
             setStage("invalid");
@@ -164,13 +165,15 @@ export default function JoinTeamPage() {
                             <div className="jt-head">
                                 <span className="jt-pi"><Users className="ic" style={{ width: 26, height: 26 }} /></span>
                                 <h1>Join {info.companyName}'s team</h1>
-                                <p>You've been invited to join <b>{info.companyName}</b> on BBM as a <b>{isSales ? "salesperson" : "team member"}</b>.</p>
+                                <p>You've been invited to join <b>{info.companyName}</b> on BBM as a <b>{isSales ? "salesperson" : isCustom ? info.roleName : "team member"}</b>.</p>
 
                             </div>
 
                             <div className="jt-note">
                                 <ShieldCheck className="ic" />
-                                {isSales ? (
+                                {isCustom ? (
+                                    <div><b>You'll get access to {info.companyName}'s Tasks Module.</b> You can see and update the tasks you create or are added to.</div>
+                                ) : isSales ? (
                                     <div><b>You'll get your own sales workspace for {info.companyName}.</b> You'll see only the customers
                                         assigned to you or added by you. Marketplace, orders and chats are not part of this role.</div>
                                 ) : (
