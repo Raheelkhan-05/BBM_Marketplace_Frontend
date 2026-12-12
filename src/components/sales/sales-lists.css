@@ -1061,3 +1061,445 @@
         animation-duration: 2s
     }
 }
+
+/* ---------- compact list filter ---------- */
+.lx-filter.lx-f {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    overflow: visible;
+}
+
+.lx-f-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px 0 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #fff;
+    color: #114072;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.lx-f-btn:hover {
+    background: #f1f5f9;
+}
+
+.lx-f-btn.on {
+    border-color: #114072;
+    background: #eef4fb;
+}
+
+.lx-f-btn svg {
+    transition: transform .22s cubic-bezier(.32, .72, 0, 1);
+}
+
+.lx-f-btn svg.up {
+    transform: rotate(180deg);
+}
+
+.lx-f-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #114072;
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+}
+
+.lx-f-more {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px dashed #94a3b8;
+    border-radius: 999px;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    color: #475569;
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+.lx-f-more:hover {
+    background: #f1f5f9;
+}
+
+.lx-f-link {
+    border: 0;
+    background: none;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #114072;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background-color .15s ease;
+}
+
+.lx-f-link:hover:not(:disabled) {
+    background: #eef4fb;
+    text-decoration: underline;
+}
+
+.lx-f-link:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+/* ----- animations ----- */
+@keyframes lx-f-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes lx-f-fade-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes lx-f-sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes lx-f-sheet-out {
+    from {
+        transform: translateY(0);
+    }
+
+    to {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes lx-f-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes lx-f-pop-out {
+    from {
+        opacity: 1;
+        transform: none;
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(-6px) scale(.98);
+    }
+}
+
+.lx-f-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgba(15, 23, 42, .4);
+    animation: lx-f-fade-in .2s ease both;
+}
+
+.lx-f-backdrop.leaving {
+    animation: lx-f-fade-out .2s ease both;
+    pointer-events: none;
+}
+
+.lx-f-panel {
+    position: fixed;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 16px 48px rgba(15, 23, 42, .22);
+    overflow: hidden;
+    will-change: transform, opacity;
+}
+
+.lx-f-panel.pop {
+    transform-origin: top left;
+    animation: lx-f-pop-in .18s cubic-bezier(.32, .72, 0, 1) both;
+}
+
+.lx-f-panel.pop.leaving {
+    animation: lx-f-pop-out .16s ease-in both;
+    pointer-events: none;
+}
+
+/* Phones: constant-height bottom sheet (thumb friendly). JS lifts it above the keyboard via inline bottom/height. */
+.lx-f-panel.sheet {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    height: 72vh;
+    height: 72dvh;
+    max-height: 560px;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    animation: lx-f-sheet-in .28s cubic-bezier(.32, .72, 0, 1) both;
+}
+
+.lx-f-panel.sheet.leaving {
+    animation: lx-f-sheet-out .2s cubic-bezier(.4, 0, 1, 1) both;
+    pointer-events: none;
+}
+
+.lx-f-grab {
+    flex: none;
+    width: 38px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: #cbd5e1;
+}
+
+.lx-f-top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #eef2f6;
+}
+
+.lx-f-title {
+    font-size: 14px;
+    color: #0f172a;
+    flex: 1;
+}
+
+.lx-f-search {
+    position: relative;
+    flex: 1;
+}
+
+.lx-f-search>svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: .55;
+    pointer-events: none;
+}
+
+.lx-f-search .lx-in {
+    width: 100%;
+    padding-left: 34px;
+    padding-right: 32px;
+}
+
+.lx-f-sx {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: none;
+    padding: 4px;
+    cursor: pointer;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+}
+
+.lx-f-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 12px 12px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.lx-f-none {
+    margin: 24px 0;
+    text-align: center;
+}
+
+.lx-f-sec h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 14px 0 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #475569;
+}
+
+.lx-f-sec h3 small {
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #94a3b8;
+}
+
+.lx-f-gsel {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #114072;
+}
+
+.lx-f-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+}
+
+.lx-f-opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 10px;
+    text-align: left;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    font-size: 13px;
+    color: #0f172a;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.lx-f-opt:hover {
+    background: #f8fafc;
+    border-color: var(--lc);
+}
+
+.lx-f-opt:active {
+    transform: scale(.98);
+}
+
+.lx-f-opt.on {
+    background: color-mix(in srgb, var(--lc) 12%, #fff);
+    border-color: var(--lc);
+    font-weight: 600;
+}
+
+.lx-f-mark {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid #94a3b8;
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.lx-f-opt.on .lx-f-mark {
+    background: var(--lc);
+    border-color: var(--lc);
+}
+
+.lx-f-opt .lx-dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--lc);
+}
+
+.lx-f-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lx-f-count {
+    flex: none;
+    font-size: 11px;
+    color: #64748b;
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 1px 6px;
+}
+
+.lx-f-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #eef2f6;
+    font-size: 12px;
+    color: #64748b;
+}
+
+@media (max-width: 639px) {
+    .lx-f-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* 16px stops iOS Safari from zooming the page when the search box is focused */
+    .lx-f-search .lx-in {
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .lx-f-backdrop,
+    .lx-f-panel,
+    .lx-f-panel.leaving,
+    .lx-f-backdrop.leaving {
+        animation-duration: .01ms !important;
+    }
+
+    .lx-f-btn svg,
+    .lx-f-opt,
+    .lx-f-mark {
+        transition: none;
+    }
+}
