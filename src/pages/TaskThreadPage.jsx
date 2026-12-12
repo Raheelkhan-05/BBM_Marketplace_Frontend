@@ -69,7 +69,11 @@ const smoothToBottom = () => {
 const STATE = { open: ["open", "Open"], submitted: ["submitted", "Submitted"], completed: ["won", "Completed"] };
 
 const Entry = memo(function Entry({ e, meId, who, names, meName, onResend, onDiscard, onReply, onOpenImage }) {
-    if (e.kind === "system") return <div className="tk-sys"><span>{e.body}</span><time>{clock(e.createdAt)}</time></div>;
+    if (e.kind === "system") return (
+        <div className="tk-sys">
+            <p>{e.body}<time dateTime={e.createdAt}>{clock(e.createdAt)}</time></p>
+        </div>
+    );
     const mine = e.authorId === meId;
     const canReply = !e.local && !e.failed;
     const row = (node) => <SwipeRow id={e.id} disabled={!canReply} onReply={() => onReply(e)}>{node}</SwipeRow>;

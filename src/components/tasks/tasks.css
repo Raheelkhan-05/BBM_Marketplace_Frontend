@@ -385,28 +385,6 @@
     color: var(--st-warn);
 }
 
-.tk-sys {
-    display: flex;
-    justify-content: center;
-    margin: 5px 0;
-}
-
-.tk-sys span {
-    padding: 3px 11px;
-    border-radius: 999px;
-    font-size: .72rem;
-    font-weight: 700;
-    text-align: center;
-    color: var(--st-mute);
-    background: var(--st-s2);
-    max-width: 92%;
-    overflow-wrap: anywhere;
-}
-
-.tk-sys time {
-    display: none;
-}
-
 /* ---------- toast ---------- */
 .tk-toast {
     position: fixed;
@@ -439,12 +417,33 @@
 }
 
 .tk-sys {
-    align-items: center;
-    gap: 6px;
+    display: flex;
+    justify-content: center;
+    margin: 6px 0;
+}
+
+.tk-sys p {
+    max-width: min(92%, 520px);
+    margin: 0;
+    padding: 5px 12px;
+    border-radius: 12px;
+    background: var(--st-s2);
+    color: var(--st-mute);
+    font-size: .74rem;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .tk-sys time {
-    display: inline;
-    font-size: .66rem;
-    color: var(--st-mute);
+    display: inline-block;
+    margin-left: 8px;
+    padding-left: 8px;
+    border-left: 1px solid var(--st-line);
+    font-size: .68rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
