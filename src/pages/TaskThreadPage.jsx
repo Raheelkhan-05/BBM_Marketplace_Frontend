@@ -129,6 +129,8 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
     const [peopleOpen, setPeopleOpen] = useState(false);
     const [viewer, setViewer] = useState(null);
 
+    const [docs, setDocs] = useState({ list: [], at: 0 });
+
     const stickRef = useRef(false), anchorRef = useRef(null), firstRef = useRef(true), settledRef = useRef(false);
     const entriesRef = useRef([]); entriesRef.current = entries;
     const queueRef = useRef(Promise.resolve());
@@ -144,6 +146,11 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
         }
         if (!firstRef.current && distFromBottom() < 260) stickRef.current = true;
         setTask(r.task); setParts(r.participants || []); setPerms(r.perms); setMeId(r.me || "");
+        setDocs((prev) => {
+            const list = r.attachments || [];
+            const same = prev.list.map((a) => a.path).join() === list.map((a) => a.path).join();
+            return same && Date.now() - prev.at < 45 * 60000 ? prev : { list, at: Date.now() };
+        });
         setEntries((prev) => mergeIncoming(prev, r.entries || []));
         if (firstRef.current) setHasOlder(!!r.hasOlder);
         firstRef.current = false;
@@ -153,6 +160,7 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
     useEffect(() => {
         firstRef.current = true; settledRef.current = false;
         setState("loading"); setEntries([]); setReplyTo(null); setTask(null);
+        setDocs({ list: [], at: 0 });
         if (token) load();
     }, [load, token]);
 
@@ -238,6 +246,13 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
         const r = el?.getBoundingClientRect?.();
         setViewer({ items, start, origin: r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null });
     }, [meId, who]);
+
+    const openDocImage = (path) => {
+        const items = docs.list.filter((a) => isImage(a) && a.url)
+            .map((a) => ({ ...a, createdAt: task.createdAt, body: "", entryId: "description", sender: task.createdByName }));
+        const start = items.findIndex((x) => x.path === path);
+        if (start >= 0) setViewer({ items, start, origin: null });
+    };
 
     /* ----- composer ----- */
     const addFiles = (list) => {
@@ -411,6 +426,12 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
                 </div>
                 {task.description && <p className="tk-desc">{task.description}</p>}
 
+                {docs.list.length > 0 && (
+                    <div style={{ marginTop: 10, maxWidth: 420 }}>
+                        <AttachmentList attachments={docs.list} onOpenImage={openDocImage} />
+                    </div>
+                )}
+
                 <dl className="tk-grid">
                     <div><dt>Assigned to</dt><dd>{task.assigneeName}{task.selfAssigned ? " (owner)" : ""}
                         <small>{task.assigneeAcceptedAt ? `Started ${dateTime(task.assigneeAcceptedAt)}` : "Pending acceptance"}</small></dd></div>
@@ -521,7 +542,7 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
 
             {ask && <ConfirmDialog {...ask} busy={busy} onCancel={() => setAsk(null)} onConfirm={() => run(ask.action)} />}
             {reviewOpen && <ReviewDialog task={task} busy={busy} onCancel={() => setReviewOpen(false)} onSave={(date) => run("review", { date })} />}
-            {editing && <TaskEditSheet token={token} task={task} meta={meta} onClose={() => setEditing(false)} onSaved={(r) => { setEditing(false); applyResult(r); say("Task updated."); }} />}
+            {editing && <TaskEditSheet token={token} files={docs.list} task={task} meta={meta} onClose={() => setEditing(false)} onSaved={(r) => { setEditing(false); applyResult(r); say("Task updated."); }} />}
             {peopleOpen && (
                 <TaskPeopleSheet token={token} task={task} people={parts} everyone={meta.people} perms={perms} meId={meId}
                     onClose={() => setPeopleOpen(false)} onChanged={(list) => { setParts(list); load(); }} />

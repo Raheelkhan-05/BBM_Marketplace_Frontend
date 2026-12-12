@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Loader2, X, Check } from "lucide-react";
 import { createTask } from "../../utils/tasksApi.js";
 import { FREQS, PRIORITIES, addDays, fmtDay, nextByFreq, todayYmd } from "./taskFmt.js";
+import TaskFiles from "./TaskFiles.jsx";
 import "../sales/sales-threads.css";
 import "./tasks.css";
 
@@ -19,6 +20,7 @@ export default function TaskCreateSheet({ token, meta, onClose, onCreated }) {
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState("");
     const set = (k, v) => { setF((s) => ({ ...s, [k]: v })); setErr(""); };
+    const [att, setAtt] = useState({ list: [], uploading: false, failed: false });
 
     useEffect(() => {
         const k = (e) => { if (e.key === "Escape" && !busy) onClose(); };
@@ -41,8 +43,12 @@ export default function TaskCreateSheet({ token, meta, onClose, onCreated }) {
         if (f.startDate < today) return setErr("The start date can't be in the past.");
         if (one && !f.dueDate) return setErr("Choose the due date.");
         if (one && f.dueDate < f.startDate) return setErr("The due date can't be before the start date.");
+        if (att.uploading) return setErr("Wait for the files to finish uploading.");
+        if (att.failed) return setErr("Remove the file that failed to upload.");
+
         setBusy(true);
-        const res = await createTask(token, { ...f, dueDate: one ? f.dueDate : undefined });
+        const res = await createTask(token, { ...f, dueDate: one ? f.dueDate : undefined, attachments: att.list });
+
         setBusy(false);
         if (!res.success) return setErr(res.message || "Couldn't create the task. Please try again.");
         onCreated(res.task);
@@ -68,6 +74,8 @@ export default function TaskCreateSheet({ token, meta, onClose, onCreated }) {
                         <textarea id="tk-desc" className="st-in" rows={3} maxLength={4000} value={f.description} placeholder="Add details, steps or links"
                             onChange={(e) => set("description", e.target.value)} />
                     </div>
+
+                    <TaskFiles token={token} onChange={setAtt} />
 
                     <div className="st-two">
                         <div className="st-f">

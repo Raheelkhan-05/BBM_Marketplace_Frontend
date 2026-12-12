@@ -437,3 +437,14 @@
         transition: none;
     }
 }
+
+.tk-sys {
+    align-items: center;
+    gap: 6px;
+}
+
+.tk-sys time {
+    display: inline;
+    font-size: .66rem;
+    color: var(--st-mute);
+}

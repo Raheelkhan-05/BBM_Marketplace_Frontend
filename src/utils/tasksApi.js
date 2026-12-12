@@ -40,7 +40,7 @@ export const patchCatalog = (token, kind, id, body) => call(`/${kind}/${id}`, { 
 export const deleteCatalog = (token, kind, id) => call(`/${kind}/${id}`, { token, method: "DELETE" });
 
 export async function uploadTaskFile(token, id, file) {
-    const s = await call(`/${id}/attachments/sign`, { token, method: "POST", body: { name: file.name, type: file.type, size: file.size } });
+    const s = await call(id ? `/${id}/attachments/sign` : "/attachments/sign", { token, method: "POST", body: { name: file.name, type: file.type, size: file.size } });
     if (!s.success) return s;
     const fd = new FormData();
     fd.append("cacheControl", "3600");
