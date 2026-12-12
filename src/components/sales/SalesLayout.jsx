@@ -10,7 +10,7 @@ import "./sales.css";
 
 // /sales/enquiries/<id> and /sales/tasks/<id>: an open conversation. It has its own back button, actions and
 // composer, so the section tabs are hidden here (they would only cover them).
-const THREAD_PATH = /^\/sales\/(enquiries|tasks)\/[^/]+\/?$/;
+const THREAD_PATH = /^\/(sales\/enquiries|sales\/tasks|tasks)\/[^/]+\/?$/;
 
 export default function SalesLayout() {
     const { isLoggedIn, profile, initializing, signOut, refreshProfile } = useAuth();

@@ -123,7 +123,7 @@ export default function JoinTeamPage() {
         setStage("joining");
         try {
             await setAuthSession?.(res.token);
-            navigate(res.role === "custom" ? "/sales/tasks" : res.role === "salesperson" ? "/sales/dashboard" : "/home", { replace: true });
+            navigate(res.role === "custom" ? "/tasks" : res.role === "salesperson" ? "/sales/dashboard" : "/home", { replace: true });
         } catch {
             setBusy(false);
             setStage("invalid");

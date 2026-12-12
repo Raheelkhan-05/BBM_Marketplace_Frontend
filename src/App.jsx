@@ -274,6 +274,11 @@ function App() {
                     <Route path="order-book" element={<SalesOrderBookPage />} />
                     <Route path="order-book/:id" element={<SalesOrderBookDetailPage />} />
                   </Route>
+
+                  <Route path="/tasks" element={<SalesLayout />}>
+                    <Route index element={<SalesTasksPage base="/tasks" />} />
+                    <Route path=":taskId" element={<SalesTaskThreadPage listPath="/tasks" />} />
+                  </Route>
                 </Route>
               </Route>
             </Routes>
