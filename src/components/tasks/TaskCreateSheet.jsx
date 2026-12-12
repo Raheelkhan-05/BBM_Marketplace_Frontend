@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, X, Check } from "lucide-react";
 import { createTask } from "../../utils/tasksApi.js";
-import { FREQS, PRIORITIES, addDays, fmtDay, nextByFreq, todayYmd } from "./taskFmt.js";
+// import { FREQS, PRIORITIES, addDays, fmtDay, nextByFreq, todayYmd } from "./taskFmt.js";
+import { FREQS, PRIORITIES, fmtDay, nextByFreq, todayYmd } from "./taskFmt.js";
 import TaskFiles from "./TaskFiles.jsx";
 import "../sales/sales-threads.css";
 import "./tasks.css";
@@ -14,7 +15,8 @@ export default function TaskCreateSheet({ token, meta, onClose, onCreated }) {
     const today = todayYmd();
     const [f, setF] = useState({
         title: "", description: "", typeId: "", assignedTo: me.id, collaborators: [],
-        frequency: "one_time", startDate: today, dueDate: "", priority: "medium",
+        // frequency: "one_time", startDate: today, dueDate: "", priority: "medium",
+        frequency: "one_time", dueDate: "", priority: "medium",
     });
     const [term, setTerm] = useState("");
     const [busy, setBusy] = useState(false);
@@ -40,9 +42,10 @@ export default function TaskCreateSheet({ token, meta, onClose, onCreated }) {
         if (busy) return;
         if (f.title.trim().length < 2) return setErr("Give the task a title.");
         if (meta.types.length && !f.typeId) return setErr("Choose a task type.");
-        if (f.startDate < today) return setErr("The start date can't be in the past.");
+        // if (f.startDate < today) return setErr("The start date can't be in the past.");
         if (one && !f.dueDate) return setErr("Choose the due date.");
-        if (one && f.dueDate < f.startDate) return setErr("The due date can't be before the start date.");
+        // if (one && f.dueDate < f.startDate) return setErr("The due date can't be before the start date.");
+        if (one && f.dueDate < today) return setErr("The due date can't be in the past.");
         if (att.uploading) return setErr("Wait for the files to finish uploading.");
         if (att.failed) return setErr("Remove the file that failed to upload.");
 
@@ -119,22 +122,15 @@ export default function TaskCreateSheet({ token, meta, onClose, onCreated }) {
                                 <button key={k} type="button" className={`tk-opt${f.frequency === k ? " on" : ""}`} aria-pressed={f.frequency === k} onClick={() => set("frequency", k)}>{l}</button>
                             ))}
                         </div>
-                        {!one && <p className="st-hint">First review: {fmtDay(nextByFreq(f.startDate || today, f.frequency), true)}. The owner chooses each next review date.</p>}
+                        {!one && <p className="st-hint">First review: {fmtDay(nextByFreq(today, f.frequency), true)}. The owner chooses each next review date.</p>}
                     </div>
 
-                    <div className="st-two">
+                    {one && (
                         <div className="st-f">
-                            <label htmlFor="tk-start">Start date</label>
-                            <input id="tk-start" type="date" className="st-in" min={today} value={f.startDate}
-                                onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value, dueDate: s.dueDate && s.dueDate < e.target.value ? "" : s.dueDate }))} />
+                            <label htmlFor="tk-due">Due date</label>
+                            <input id="tk-due" type="date" className="st-in" min={today} value={f.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
                         </div>
-                        {one && (
-                            <div className="st-f">
-                                <label htmlFor="tk-due">Due date</label>
-                                <input id="tk-due" type="date" className="st-in" min={f.startDate || addDays(today, 0)} value={f.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
-                            </div>
-                        )}
-                    </div>
+                    )}
 
                     <div className="st-f">
                         <label>Priority</label>
