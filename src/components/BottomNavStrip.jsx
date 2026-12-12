@@ -596,6 +596,7 @@ export default function BottomNavStrip({ onOpenRfq }) {
     const inChatThread = /^\/sell\/chat\/[^/]+/.test(pathname);
     const inSaveChatThread = /^\/buy\/chat\/[^/]+/.test(pathname);
     const inSaveCart = /^\/(buy\/)?cart(\/|$)/.test(pathname);
+    const inTaskThread = /\/tasks\/[^/]+/.test(pathname);
 
     const lastSize = isDesktop ? DESKTOP_SIZE : MOBILE_SIZE;
     const lastIcon = isDesktop ? 20 : 24;
@@ -664,7 +665,7 @@ export default function BottomNavStrip({ onOpenRfq }) {
 
             {/* ===================== DOCK ===================== */}
             <div
-                data-hidden={(inChatThread || inSaveChatThread || inSaveCart) ? "true" : undefined}
+                data-hidden={(inChatThread || inSaveChatThread || inSaveCart || inTaskThread) ? "true" : undefined}
                 className={`bbm-dock pointer-events-none fixed inset-x-0 flex justify-center transition-opacity duration-150 ${typing ? "opacity-0" : ""}`}
                 style={{ zIndex: Z_DOCK }}
             >

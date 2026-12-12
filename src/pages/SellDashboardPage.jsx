@@ -1,10 +1,8 @@
 // src/pages/SellDashboardPage.jsx
-// /sell/dashboard: owners and team admins see the activity monitor; other members keep the old dashboard.
+// /sell/dashboard: owners and team admins see the full activity monitor; other members see Tasks only.
 import { useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import SalesMonitorRoutes from "./SalesMonitorRoutes.jsx";
-import GrowDashboardPage from "./GrowDashboardPage.jsx";
-
 
 export default function SellDashboardPage() {
     const { profile } = useAuth();
@@ -12,7 +10,7 @@ export default function SellDashboardPage() {
     if (!profile) return null;
 
     const role = profile.team?.role;
-    if (role && role !== "admin") return <GrowDashboardPage />;
+    if (role && role !== "admin") return <SalesMonitorRoutes embedded tasksOnly />;
 
     // An enquiry chat opens full screen at its own address.
     const thread = rest?.match(/^enquiries\/([^/]+)/)?.[1];

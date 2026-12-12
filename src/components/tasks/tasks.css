@@ -187,8 +187,18 @@
 
 .tk-title-in {
     font-size: 18px !important;
-    font-weight: 800;
+    font-weight: 700;
     min-height: 48px;
+}
+
+.tk-title-in::placeholder {
+    font-size: 18px !important;
+    font-weight: 700;
+    opacity: .55;
+}
+
+.st-in::placeholder {
+    font-size: 15px;
 }
 
 .tk-people,
