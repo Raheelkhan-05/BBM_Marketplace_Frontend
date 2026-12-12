@@ -25,6 +25,8 @@ async function call(path, { token, method = "GET", body } = {}) {
 export const fetchTeam = (token) => call("", { token });
 // export const createTeamInvite = (token, value, role = "member") => call("/invites", { token, method: "POST", body: { value, role } });
 export const createTeamInvite = (token, value, role = "member", roleName) => call("/invites", { token, method: "POST", body: { value, role, roleName } });
+export const removeTeamRole = (token, name) =>
+    call(`/roles/${encodeURIComponent(name)}`, { token, method: "DELETE" });
 export const setTeamMemberRole = (token, userId, role, roleName) => call(`/members/${userId}/role`, { token, method: "PATCH", body: { role, roleName } });
 export const resendTeamInvite = (token, id) => call(`/invites/${id}/resend`, { token, method: "POST" });
 export const revokeTeamInvite = (token, id) => call(`/invites/${id}`, { token, method: "DELETE" });
