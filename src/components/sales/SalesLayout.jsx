@@ -8,9 +8,9 @@ import useOrderBookToast from "../../hooks/useOrderBookToast.js";
 import "../growSeller/grow-modules.css";
 import "./sales.css";
 
-// /sales/enquiries/<id>: an open conversation. It has its own back button, Quote button and composer,
-// so the section tabs are hidden here (they would only cover them).
-const THREAD_PATH = /^\/sales\/enquiries\/[^/]+\/?$/;
+// /sales/enquiries/<id> and /sales/tasks/<id>: an open conversation. It has its own back button, actions and
+// composer, so the section tabs are hidden here (they would only cover them).
+const THREAD_PATH = /^\/sales\/(enquiries|tasks)\/[^/]+\/?$/;
 
 export default function SalesLayout() {
     const { isLoggedIn, profile, initializing, signOut, refreshProfile } = useAuth();
@@ -111,7 +111,7 @@ export default function SalesLayout() {
                 </div>
             </header>
 
-            {/* Hidden inside an open enquiry so the thread's own back / Quote / composer controls are never covered. */}
+            {/* Hidden inside an open enquiry / task so the thread's own back / action / composer controls are never covered. */}
             {!onThread && <SalesTabs />}
 
             <main className={`gs-main${onThread ? " is-thread" : ""}`}>

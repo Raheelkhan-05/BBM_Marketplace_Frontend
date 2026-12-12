@@ -1,11 +1,11 @@
 // src/pages/SalesMonitorRoutes.jsx: the team activity monitor, inside the Sell module (/sell/dashboard/*).
 // Old /sales/monitor/* links redirect there. Only the full-page enquiry chat stays at
-// /sales/monitor/enquiries/:threadId.
+// /sales/monitor/enquiries/:threadId (and the full-page task thread at /sales/monitor/tasks/:taskId).
 //
-// Tabs: Enquiries (first, the default landing view of /sell/dashboard) and Activity (/sell/dashboard/activity).
+// Tabs: Enquiries (first, the default landing view of /sell/dashboard), Tasks and Activity.
 import { lazy, Suspense } from "react";
-import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, ClipboardList } from "lucide-react";
+import { Navigate, NavLink, useParams, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Activity, ClipboardList, ListTodo } from "lucide-react";
 import "../components/growSeller/grow-modules.css";
 import "../components/team/monitor/monitor-lists.css";
 import "../components/team/monitor/monitor-embed.css";
@@ -20,11 +20,14 @@ const SalesMonitorEnquiriesPage = lazy(() => import("./SalesMonitorEnquiriesPage
 const SalesMonitorOrdersPage = lazy(() => import("./SalesMonitorOrdersPage.jsx"));
 const SalesMonitorThreadPage = lazy(() => import("./SalesMonitorThreadPage.jsx"));
 const SalesMonitorTeamPage = lazy(() => import("./SalesMonitorTeamPage.jsx"));
+const TasksPage = lazy(() => import("./TasksPage.jsx"));
+const TaskThreadPage = lazy(() => import("./TaskThreadPage.jsx"));
 
 const BASE = "/sell/dashboard";
-// Order matters: Enquiries first, then Activity.
+// Order matters: Enquiries first, then Tasks, then Activity.
 const TABS = [
     [`${BASE}/enquiries`, "Enquiries", ClipboardList, false],
+    [`${BASE}/tasks`, "Tasks", ListTodo, false],
     [`${BASE}/activity`, "Activity", Activity, false],
 ];
 
@@ -57,11 +60,17 @@ function ToSellModule() {
     return <Navigate to={`${target}${search}${hash}`} replace />;
 }
 
+function ToTaskThread() {
+    const { taskId } = useParams();
+    return <Navigate to={`/sales/monitor/tasks/${taskId}`} replace />;
+}
+
 export default function SalesMonitorRoutes({ embedded = false }) {
     if (!embedded) {
         return (
             <Routes>
                 <Route path="enquiries/:threadId" element={<SalesMonitorThreadPage />} />
+                <Route path="tasks/:taskId" element={<TaskThreadPage listPath={`${BASE}/tasks`} />} />
                 <Route path="*" element={<ToSellModule />} />
             </Routes>
         );
@@ -73,11 +82,14 @@ export default function SalesMonitorRoutes({ embedded = false }) {
                 {/* Pressing Sell lands on bare /sell/dashboard: open Enquiries by default. */}
                 <Route index element={<Navigate to="enquiries" replace />} />
                 <Route path="enquiries" element={<SalesMonitorEnquiriesPage />} />
+                <Route path="tasks" element={<TasksPage base={`${BASE}/tasks`} threadBase="/sales/monitor/tasks" />} />
                 <Route path="activity" element={<SalesMonitorPage />} />
                 <Route path="orders" element={<SalesMonitorOrdersPage />} />
                 <Route path="team" element={<SalesMonitorTeamPage />} />
             </Route>
             <Route path="enquiries/:threadId" element={<Navigate to="/sales/monitor/enquiries" replace />} />
+            {/* <Route path="tasks/:taskId" element={<Navigate to="/sales/monitor/tasks" replace />} /> */}
+            <Route path="tasks/:taskId" element={<ToTaskThread />} />
         </Routes>
     );
 }

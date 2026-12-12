@@ -93,6 +93,8 @@ const SalesEnquiriesPage = lazy(() => import("./pages/SalesEnquiriesPage.jsx"));
 const SalesPipelinePage = lazy(() => import("./pages/SalesPipelinePage.jsx"));
 const SalesThreadPage = lazy(() => import("./pages/SalesThreadPage.jsx"));
 const SalesMonitorRoutes = lazy(() => import("./pages/SalesMonitorRoutes.jsx"));
+const SalesTasksPage = lazy(() => import("./pages/TasksPage.jsx"));
+const SalesTaskThreadPage = lazy(() => import("./pages/TaskThreadPage.jsx"));
 
 // Deliberately blank: any visible fallback here would itself flash before
 // a route's own (much cheaper) internal skeleton takes over, on every
@@ -265,6 +267,8 @@ function App() {
                     <Route path="customers" element={<SalesCustomersPage />} />
                     <Route path="enquiries" element={<SalesEnquiriesPage />} />
                     <Route path="enquiries/:threadId" element={<SalesThreadPage />} />
+                    <Route path="tasks" element={<SalesTasksPage base="/sales/tasks" />} />
+                    <Route path="tasks/:taskId" element={<SalesTaskThreadPage listPath="/sales/tasks" />} />
                     {/* <Route path="pipeline" element={<SalesPipelinePage />} /> */}
                     <Route path="order-book" element={<SalesOrderBookPage />} />
                     <Route path="order-book/:id" element={<SalesOrderBookDetailPage />} />

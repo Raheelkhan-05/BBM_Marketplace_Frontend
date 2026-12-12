@@ -3,13 +3,15 @@
 // styled by grow-modules.css so the two areas look identical.
 // Scroll down -> collapses into one compact bar ("All sections"), tap to open the grid as a dropdown.
 // Scroll up   -> expands back. The nav's layout height never changes, so the page never jumps.
-// Unread: the RFQs tile shows a red dot while any of my enquiries has messages I haven't read
+// Unread: the RFQs tile shows a red dot while any of my enquiries has messages I haven't read,
+// and the Tasks tile shows one while I have unread task messages, tasks to accept or reviews due
 // (the collapsed bar shows it too when I'm on another page, so it is never hidden).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutGrid, Users, TrendingUp, Send, BookOpen, ChevronDown } from "lucide-react";
+import { LayoutGrid, Users, Send, BookOpen, ChevronDown, ListTodo } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useSalesUnread from "../../hooks/useSalesUnread.js";
+import useTasksUnread from "../../hooks/useTasksUnread.js";
 import "../growSeller/grow-modules.css";
 import "./sales-tabs-dot.css";
 
@@ -18,6 +20,7 @@ export const SALES_TABS = [
     { key: "customers", to: "/sales/customers", label: "Customers", Icon: Users, a: "var(--tt, #0D6E7E)", ai: "var(--tt, #0D6E7E)", match: ["/sales/customers"] },
     { key: "enquiries", to: "/sales/enquiries", label: "RFQs", Icon: Send, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/sales/enquiries"] },
     { key: "orderbook", to: "/sales/order-book", label: "Order Book", Icon: BookOpen, a: "var(--go, #FFD60A)", c: "#06161C", ai: "#9A7400", match: ["/sales/order-book"] },
+    { key: "tasks", to: "/sales/tasks", label: "Tasks", Icon: ListTodo, a: "#12794A", ai: "#12794A", match: ["/sales/tasks"] },
 ];
 
 // Shown in the compact bar when the current page is not one of the tabs.
@@ -34,6 +37,7 @@ export default function SalesTabs() {
     const { pathname } = useLocation();
     const { token } = useAuth();
     const unread = useSalesUnread(token, !!token);
+    const taskState = useTasksUnread(token, !!token);
 
     const rootRef = useRef(null);
     const tilesRef = useRef(null);
@@ -46,8 +50,11 @@ export default function SalesTabs() {
     const current = SALES_TABS.find((t) => isActive(t, pathname)) || null;
     const shown = current || NEUTRAL;
     const dropdown = compact && open;
-    const rfqDot = unread.threads > 0;
-    const compactDot = rfqDot && current?.key !== "enquiries";
+    const dots = {
+        enquiries: unread.threads > 0,
+        tasks: taskState.unread > 0 || taskState.pending > 0 || taskState.reviews > 0,
+    };
+    const compactDot = !!current ? Object.entries(dots).some(([k, v]) => v && k !== current.key) : Object.values(dots).some(Boolean);
 
     // Stick directly under the sibling header (.gs-hd in the sales shell, .hd elsewhere).
     useEffect(() => {
@@ -132,7 +139,7 @@ export default function SalesTabs() {
                                 style={tabStyle(shown)}
                                 aria-expanded={dropdown}
                                 aria-controls="gn-tiles"
-                                aria-label={compactDot ? `${shown.label}, all sections. You have unread RFQ messages` : undefined}
+                                aria-label={compactDot ? `${shown.label}, all sections. You have unread updates` : undefined}
                                 onClick={() => setOpen((o) => !o)}
                             >
                                 <span className="gn-cico"><CurIcon aria-hidden="true" /></span>
@@ -150,7 +157,7 @@ export default function SalesTabs() {
                         <div ref={tilesRef} id="gn-tiles" className="gn-tiles">
                             {SALES_TABS.map((t) => {
                                 const active = current === t;
-                                const dot = t.key === "enquiries" && rfqDot;
+                                const dot = !!dots[t.key];
                                 return (
                                     <Link
                                         key={t.key}
@@ -158,7 +165,7 @@ export default function SalesTabs() {
                                         className="gn-tab"
                                         style={tabStyle(t)}
                                         aria-current={active ? "page" : undefined}
-                                        aria-label={dot ? `${t.label}, unread messages` : undefined}
+                                        aria-label={dot ? `${t.label}, unread updates` : undefined}
                                         draggable={false}
                                         onClick={() => setOpen(false)}
                                     >
