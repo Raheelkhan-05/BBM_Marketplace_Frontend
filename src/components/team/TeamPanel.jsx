@@ -313,9 +313,20 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                             ))}
                         </div>
                         {role === "custom" && (
-                            <input value={roleName} maxLength={30} onChange={(e) => { setRoleName(e.target.value); setError(""); }}
-                                placeholder="Role name, e.g. Accountant" aria-label="Role name"
-                                className="mt-2 h-10 w-full rounded-xl border bg-white px-3 text-[13.5px] font-semibold" style={{ borderColor: C.hair }} />
+                            <>
+                                {data.customRoles?.length > 0 && (
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {data.customRoles.map((n) => (
+                                            <button key={n} type="button" aria-pressed={roleName === n} onClick={() => { setRoleName(n); setError(""); }}
+                                                className="rounded-full border px-3 py-1 text-[11.5px] font-bold"
+                                                style={roleName === n ? { background: C.secondary, borderColor: C.secondary, color: "#fff" } : { borderColor: C.hair, color: C.ink }}>{n}</button>
+                                        ))}
+                                    </div>
+                                )}
+                                <input value={roleName} maxLength={30} onChange={(e) => { setRoleName(e.target.value); setError(""); }}
+                                    placeholder="Role name, e.g. Accountant" aria-label="Role name"
+                                    className="mt-2 h-10 w-full rounded-xl border bg-white px-3 text-[13.5px] font-semibold" style={{ borderColor: C.hair }} />
+                            </>
                         )}
                         {role === "salesperson" && (
                             <p className="mt-1.5 text-[12px] font-medium leading-snug tracking-wide" style={{ color: C.muted }}>
@@ -410,7 +421,10 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                         const busy = busyId === m.userId;
                         const roleOptions = (m.role === "admin" ? [["member", "Make member"]]
                             : [["member", "Make member"], ["admin", "Make admin"], ["salesperson", "Make salesperson"]].filter(([r]) => r !== m.role))
-                            .concat([["custom", m.role === "custom" ? "Rename role" : "Give custom role"]]);
+                            .concat(
+                                (data.customRoles || []).filter((n) => n !== m.roleName).map((n) => ["custom", `Make ${n}`, n]),
+                                [["custom", m.role === "custom" ? "Rename role" : "New custom role", m.roleName || ""]],
+                            );
 
                         return (
                             <li key={m.userId} className="rounded-2xl border p-3" style={{ borderColor: C.hair }}>
@@ -452,8 +466,8 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                                             </>
                                         ) : (
                                             <>
-                                                {canRole && roleOptions.map(([r, t]) => (
-                                                    <button key={r} type="button" onClick={() => setPending({ id: m.userId, type: "role", role: r, name: m.roleName || "" })}
+                                                {canRole && roleOptions.map(([r, t, n]) => (
+                                                    <button key={t} type="button" onClick={() => setPending({ id: m.userId, type: "role", role: r, name: n || "" })}
                                                         className="text-[11.5px] font-bold tracking-wide" style={{ color: C.secondary }}>{t}</button>
                                                 ))}
                                                 {canRemove && (
