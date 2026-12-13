@@ -35,7 +35,7 @@ import AnalyticsBridge from "./components/analytics/AnalyticsBridge.jsx";
 import PaymentAppBridge from "./components/PaymentAppBridge.jsx";
 import PaymentAppHandoff from "./components/PaymentAppHandoff.jsx";
 import ImpersonationBanner from "./components/ImpersonationBanner.jsx";
-import { TasksOnlyGate } from "./components/TasksOnly.jsx";
+
 import GrowAdsPage from "./pages/GrowAdsPage.jsx";
 
 // Every page below is now its own JS chunk instead of one bundle that
@@ -134,7 +134,6 @@ function App() {
         <BrowserRouter>
           <ScrollToTop />
           <OnboardingGate />
-          <TasksOnlyGate />
           <AnalyticsBridge />
           <PaymentAppBridge />
           <PaymentAppHandoff />
@@ -273,11 +272,6 @@ function App() {
                     {/* <Route path="pipeline" element={<SalesPipelinePage />} /> */}
                     <Route path="order-book" element={<SalesOrderBookPage />} />
                     <Route path="order-book/:id" element={<SalesOrderBookDetailPage />} />
-                  </Route>
-
-                  <Route path="/tasks" element={<SalesLayout />}>
-                    <Route index element={<SalesTasksPage base="/tasks" />} />
-                    <Route path=":taskId" element={<SalesTaskThreadPage listPath="/tasks" />} />
                   </Route>
                 </Route>
               </Route>

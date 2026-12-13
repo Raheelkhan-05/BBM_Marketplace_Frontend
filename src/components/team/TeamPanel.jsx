@@ -10,7 +10,7 @@ import {
     Copy, Check, Users, ClipboardList,
 } from "lucide-react";
 import {
-    fetchTeam, createTeamInvite, removeTeamRole, resendTeamInvite, revokeTeamInvite, setTeamMemberRole, removeTeamMember, fetchTeamActivity,
+    fetchTeam, createTeamInvite, resendTeamInvite, revokeTeamInvite, setTeamMemberRole, removeTeamMember, fetchTeamActivity,
 } from "../../utils/teamApi.js";
 import { useSocket } from "../../context/SocketContext.jsx";
 import { formatTime, dateKeyOf, dateLabelOf } from "../../utils/notificationDisplay.js";
@@ -32,7 +32,7 @@ const CAT_LABEL = {
 };
 
 const ROLE_PHRASE = { admin: "an admin", member: "a member", salesperson: "a salesperson" };
-const roleLabel = (m) => (m.isOwner ? "Owner" : m.role === "admin" ? "Admin" : m.role === "salesperson" ? "Salesperson" : m.role === "custom" ? m.roleName || "Custom" : "Member");
+const roleLabel = (m) => (m.isOwner ? "Owner" : m.role === "admin" ? "Admin" : m.role === "salesperson" ? "Salesperson" : "Member");
 
 
 const MAX_KEEP = 300; // rows kept in memory; older ones come back via "Show older activity"
@@ -175,51 +175,6 @@ function TeamPanelSkeleton() {
     );
 }
 
-function SavedRoles({ token, roles = [], inUse = [], onChanged }) {
-    const [ask, setAsk] = useState(null);
-    const [busy, setBusy] = useState(false);
-    const [err, setErr] = useState("");
-    if (!roles.length) return null;
-    const used = new Set(inUse);
-
-    const del = async (name) => {
-        setBusy(true); setErr("");
-        const res = await removeTeamRole(token, name);
-        setBusy(false);
-        if (!res.success) { setErr(res.message || "Couldn't delete the role."); return; }
-        setAsk(null); onChanged();
-    };
-
-    return (
-        <div className="rounded-xl border p-3" style={{ borderColor: C.hair }}>
-            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Saved roles</div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-                {roles.map((n) => {
-                    const inUseNow = used.has(n.toLowerCase());
-                    return ask === n ? (
-                        <span key={n} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11.5px] font-bold" style={{ borderColor: C.red, color: C.red }}>
-                            Delete “{n}”?
-                            <button type="button" disabled={busy} onClick={() => del(n)} className="underline">{busy ? "…" : "Yes"}</button>
-                            <button type="button" disabled={busy} onClick={() => setAsk(null)} style={{ color: C.muted }}>No</button>
-                        </span>
-                    ) : (
-                        <span key={n} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-bold" style={{ borderColor: C.hair, color: C.ink }}>
-                            {n}
-                            <button type="button" disabled={inUseNow}
-                                title={inUseNow ? "In use. Reassign those people first" : "Delete this role"}
-                                aria-label={`Delete role ${n}`}
-                                onClick={() => { setErr(""); setAsk(n); }}
-                                className="leading-none disabled:cursor-not-allowed disabled:opacity-30"
-                                style={{ color: C.muted }}>×</button>
-                        </span>
-                    );
-                })}
-            </div>
-            {err && <p className="mt-2 text-[11.5px] font-semibold" style={{ color: C.red }}>{err}</p>}
-        </div>
-    );
-}
-
 /* ----------------------------------- panel ----------------------------------- */
 
 export default function TeamPanel({ token, active, scrollProps }) {
@@ -276,7 +231,6 @@ export function PeopleView({ token, data, isAdmin, reload }) {
     const [sending, setSending] = useState(false);
     const [role, setRole] = useState("member");
     const [error, setError] = useState("");
-    const [roleName, setRoleName] = useState("");
     const [sent, setSent] = useState(null); // { link, delivered, label }
     const [copied, setCopied] = useState(false);
     const [pending, setPending] = useState(null); // { id, type: "role" | "remove", role? }
@@ -294,7 +248,7 @@ export function PeopleView({ token, data, isAdmin, reload }) {
         e?.preventDefault();
         if (inFlight.current || !value.trim()) return;
         inFlight.current = true; setSending(true); setError(""); setSent(null);
-        const res = await createTeamInvite(token, value.trim(), role, roleName);
+        const res = await createTeamInvite(token, value.trim(), role);
         inFlight.current = false; setSending(false);
         if (!res.success) { setError(res.message || "Couldn't send the invite."); return; }
         setSent({ link: res.link, delivered: res.delivered, label: res.invite.maskedValue });
@@ -317,9 +271,9 @@ export function PeopleView({ token, data, isAdmin, reload }) {
         if (!res.success) { setError(res.message || "Couldn't cancel the invite."); return; }
         reload();
     };
-    const changeRole = async (m, role, name) => {
+    const changeRole = async (m, role) => {
         setBusyId(m.userId); setError("");
-        const res = await setTeamMemberRole(token, m.userId, role, name);
+        const res = await setTeamMemberRole(token, m.userId, role);
         setBusyId(null); setPending(null);
         if (!res.success) { setError(res.message || "Couldn't change the role."); return; }
         reload();
@@ -351,28 +305,12 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                             <UserPlus className="h-4 w-4" style={{ color: C.secondary }} /> Add a teammate
                         </label>
                         <div role="group" aria-label="Role" className="mt-2 inline-flex gap-1 rounded-full p-0.5" style={{ background: C.tile }}>
-                            {[["member", "Team member"], ["salesperson", "Salesperson"], ["custom", "Custom role"]].map(([k, t]) => (
+                            {[["member", "Team member"], ["salesperson", "Salesperson"]].map(([k, t]) => (
                                 <button key={k} type="button" aria-pressed={role === k} onClick={() => setRole(k)}
                                     className="rounded-full px-3 py-1 text-[11.5px] font-bold tracking-wide"
                                     style={role === k ? { background: "#000", color: "#fff" } : { color: C.muted }}>{t}</button>
                             ))}
                         </div>
-                        {role === "custom" && (
-                            <>
-                                {data.customRoles?.length > 0 && (
-                                    <div className="mt-2 flex flex-wrap gap-1.5">
-                                        {data.customRoles.map((n) => (
-                                            <button key={n} type="button" aria-pressed={roleName === n} onClick={() => { setRoleName(n); setError(""); }}
-                                                className="rounded-full border px-3 py-1 text-[11.5px] font-bold"
-                                                style={roleName === n ? { background: C.secondary, borderColor: C.secondary, color: "#fff" } : { borderColor: C.hair, color: C.ink }}>{n}</button>
-                                        ))}
-                                    </div>
-                                )}
-                                <input value={roleName} maxLength={30} onChange={(e) => { setRoleName(e.target.value); setError(""); }}
-                                    placeholder="Role name, e.g. Accountant" aria-label="Role name"
-                                    className="mt-2 h-10 w-full rounded-xl border bg-white px-3 text-[13.5px] font-semibold" style={{ borderColor: C.hair }} />
-                            </>
-                        )}
                         {role === "salesperson" && (
                             <p className="mt-1.5 text-[12px] font-medium leading-snug tracking-wide" style={{ color: C.muted }}>
                                 Gets a separate sales workspace with only their own customers.
@@ -424,11 +362,6 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                 )
             )}
 
-            {/* Saved roles (owner only) */}
-            {data.canManageRoles && (
-                <SavedRoles token={token} roles={data.customRoles} inUse={data.customRolesInUse} onChanged={reload} />
-            )}
-
             {/* Pending invites */}
             {isAdmin && data.invites.length > 0 && (
                 <section>
@@ -469,23 +402,9 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                         const canRemove = isAdmin && !m.isOwner && (!!data.canManageRoles || m.role !== "admin");
                         const asking = pending?.id === m.userId ? pending : null;
                         const busy = busyId === m.userId;
-                        const currentKey = m.role === "custom" ? `custom:${m.roleName}` : m.role;
-                        const standardRoles = m.role === "admin"
-                            ? [["member", "Member"], ["admin", "Admin"]]
-                            : [["member", "Member"], ["admin", "Admin"], ["salesperson", "Salesperson"]];
-                        const savedRoles = Array.from(new Set([...(data.customRoles || []), ...(m.role === "custom" && m.roleName ? [m.roleName] : [])]));
-
-                        const selectValue = asking?.type === "role"
-                            ? (asking.isNew ? "__new" : asking.role === "custom" ? `custom:${asking.name}` : asking.role)
-                            : currentKey;
-
-                        const pickRole = (v) => {
-                            if (v === currentKey) return setPending(null);
-                            const base = { id: m.userId, type: "role" };
-                            if (v === "__new") return setPending({ ...base, role: "custom", name: "", isNew: true });
-                            if (v.startsWith("custom:")) return setPending({ ...base, role: "custom", name: v.slice(7) });
-                            setPending({ ...base, role: v, name: "" });
-                        };
+                        const roleOptions = m.role === "admin" ? [["member", "Make member"]]
+                            : m.role === "salesperson" ? [["member", "Make member"], ["admin", "Make admin"]]
+                                : [["admin", "Make admin"], ["salesperson", "Make salesperson"]];
 
                         return (
                             <li key={m.userId} className="rounded-2xl border p-3" style={{ borderColor: C.hair }}>
@@ -499,67 +418,43 @@ export function PeopleView({ token, data, isAdmin, reload }) {
                                         <div className="truncate text-[12px] font-medium tracking-wide" style={{ color: C.muted }}>{m.email || (m.phone ? `+91 ${m.phone}` : "")}</div>
                                     </div>
                                 </div>
+
                                 {(canRole || canRemove) && (
-                                    <div className="mt-2 border-t pt-2.5" style={{ borderColor: C.hair }}>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            {canRole && (
-                                                <label className="flex items-center gap-2">
-                                                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Role</span>
-                                                    <select
-                                                        value={selectValue} disabled={busy || asking?.type === "remove"}
-                                                        onChange={(e) => pickRole(e.target.value)}
-                                                        aria-label={`Role for ${firstName(m)}`}
-                                                        className="h-8 rounded-lg border bg-white px-2 pr-6 text-[12px] font-semibold disabled:opacity-60"
-                                                        style={{ borderColor: C.hair, color: C.ink }}
-                                                    >
-                                                        <optgroup label="Standard">
-                                                            {standardRoles.map(([r, t]) => <option key={r} value={r}>{t}</option>)}
-                                                        </optgroup>
-                                                        {savedRoles.length > 0 && (
-                                                            <optgroup label="Saved roles">
-                                                                {savedRoles.map((n) => <option key={n} value={`custom:${n}`}>{n}</option>)}
-                                                            </optgroup>
-                                                        )}
-                                                        <optgroup label="Other">
-                                                            <option value="__new">+ New custom role…</option>
-                                                        </optgroup>
-                                                    </select>
-                                                </label>
-                                            )}
-
-                                            {canRemove && !asking && (
-                                                <button type="button" onClick={() => setPending({ id: m.userId, type: "remove" })}
-                                                    className="ml-auto text-[11.5px] font-bold tracking-wide" style={{ color: C.red }}>
-                                                    Remove from team
+                                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2" style={{ borderColor: C.hair }}>
+                                        {asking ? (
+                                            <>
+                                                <span className="text-[11.5px] font-semibold tracking-wide" style={{ color: C.muted }}>
+                                                    {asking.type === "role"
+                                                        ? `Make ${firstName(m)} ${ROLE_PHRASE[asking.role]}?`
+                                                        : `Remove ${firstName(m)} from the team?`}
+                                                </span>
+                                                <button
+                                                    type="button" disabled={busy}
+                                                    onClick={() => (asking.type === "role" ? changeRole(m, asking.role) : remove(m))}
+                                                    className="rounded-full px-3 py-1 text-[11.5px] font-bold tracking-wide text-white disabled:opacity-60"
+                                                    style={{ background: asking.type === "remove" ? C.red : C.secondary }}
+                                                >
+                                                    {busy ? "Saving…" : "Confirm"}
                                                 </button>
-                                            )}
-                                        </div>
-
-                                        {asking && (
-                                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2" style={{ background: "rgba(0,0,0,0.03)" }}>
-                                                {asking.type === "role" && asking.isNew ? (
-                                                    <input autoFocus maxLength={30} placeholder="New role name" aria-label="New role name"
-                                                        value={asking.name} onChange={(e) => setPending({ ...asking, name: e.target.value })}
-                                                        className="h-8 min-w-[140px] flex-1 rounded-lg border bg-white px-2 text-[12px] font-semibold" style={{ borderColor: C.hair }} />
-                                                ) : (
-                                                    <span className="text-[11.5px] font-semibold tracking-wide" style={{ color: C.muted }}>
-                                                        {asking.type === "role"
-                                                            ? (asking.role === "custom" ? `Make ${firstName(m)} ${asking.name}?` : `Make ${firstName(m)} ${ROLE_PHRASE[asking.role]}?`)
-                                                            : `Remove ${firstName(m)} from the team?`}
-                                                    </span>
-                                                )}
-                                                <div className="ml-auto flex items-center gap-3">
-                                                    <button type="button" disabled={busy} onClick={() => setPending(null)}
-                                                        className="text-[11.5px] font-bold tracking-wide" style={{ color: C.muted }}>Cancel</button>
-                                                    <button type="button"
-                                                        disabled={busy || (asking.type === "role" && asking.role === "custom" && !asking.name.trim())}
-                                                        onClick={() => (asking.type === "role" ? changeRole(m, asking.role, asking.name.trim()) : remove(m))}
-                                                        className="rounded-full px-3 py-1 text-[11.5px] font-bold tracking-wide text-white disabled:opacity-60"
-                                                        style={{ background: asking.type === "remove" ? C.red : C.secondary }}>
-                                                        {busy ? "Saving…" : "Confirm"}
+                                                <button type="button" disabled={busy} onClick={() => setPending(null)} className="text-[11.5px] font-bold tracking-wide" style={{ color: C.muted }}>
+                                                    Cancel
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                {canRole && roleOptions.map(([r, t]) => (
+                                                    <button key={r} type="button" onClick={() => setPending({ id: m.userId, type: "role", role: r })}
+                                                        className="text-[11.5px] font-bold tracking-wide" style={{ color: C.secondary }}>{t}</button>
+                                                ))}
+                                                {canRemove && (
+                                                    <button
+                                                        type="button" onClick={() => setPending({ id: m.userId, type: "remove" })}
+                                                        className="ml-auto text-[11.5px] font-bold tracking-wide" style={{ color: C.red }}
+                                                    >
+                                                        Remove
                                                     </button>
-                                                </div>
-                                            </div>
+                                                )}
+                                            </>
                                         )}
                                     </div>
                                 )}
