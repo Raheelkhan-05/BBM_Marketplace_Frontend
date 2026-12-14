@@ -15,11 +15,12 @@ import useMentions from "../hooks/useMentions.js";
 import useTouchDevice, { isSendKey, sendHint } from "../hooks/useEnterToSend.js";
 import { fetchTask, patchTask, taskAction, postTaskEntry, markTaskRead, uploadTaskFile } from "../utils/tasksApi.js";
 import { ALLOWED_FILES, FILE_ACCEPT, MAX_FILE_BYTES, MAX_FILES, clock, dayLabel, dateTime } from "../components/sales/salesThreadFmt.js";
-import { OtherBubble, BodyText, ParticipantStack, MentionList } from "../components/team/chat/ChatBits.jsx";
+import { OtherBubble, BodyText, ParticipantStack, MentionList, TypingLine } from "../components/team/chat/ChatBits.jsx";
 import { AttachmentList, isImage, readImageSize } from "../components/team/chat/ChatMedia.jsx";
 import ImageViewer from "../components/team/chat/ImageViewer.jsx";
 import { VoiceRecordingBar, SendOrMic, useVoiceRecorder } from "../components/team/chat/VoiceNote.jsx";
 import { ReplyBar, ReplyHover, ReplyQuote, SwipeRow, snippetOf } from "../components/team/chat/ReplyBits.jsx";
+import useTaskTyping from "../hooks/useTaskTyping.js";
 import { Chip, PriorityPill, useToast } from "../components/tasks/TaskBits.jsx";
 import { ConfirmDialog, ReviewDialog } from "../components/tasks/TaskDialogs.jsx";
 import TaskEditSheet from "../components/tasks/TaskEditSheet.jsx";
@@ -134,6 +135,8 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
     const [viewer, setViewer] = useState(null);
 
     const [docs, setDocs] = useState({ list: [], at: 0 });
+
+    const typing = useTaskTyping(id, meId);
 
     const stickRef = useRef(false), anchorRef = useRef(null), firstRef = useRef(true), settledRef = useRef(false);
     const entriesRef = useRef([]); entriesRef.current = entries;
@@ -322,6 +325,7 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
         post(tmpId, payload);
         setReplyTo(null); setText(""); setFiles([]); setNote(""); mn.reset();
         taRef.current?.focus();
+        typing.emitTyping(false);
     };
 
     const sendVoice = useCallback(({ blob, type, duration }) => {
@@ -501,6 +505,7 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
             </div>
 
             <div className="st-dock">
+                <TypingLine names={typing.names} />
                 <button type="button" className={`st-jump${far ? " show" : ""}`} onClick={smoothToBottom} aria-label="Jump to the latest message" aria-hidden={!far} tabIndex={far ? 0 : -1}>
                     <ArrowDown size={16} />Latest
                 </button>
@@ -532,7 +537,8 @@ export default function TaskThreadPage({ listPath = "/sales/tasks" }) {
                                 <button type="button" className="st-plus" aria-label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip size={18} /></button>
                                 <textarea ref={taRef} className="st-ta" rows={1} value={text} maxLength={4000} aria-label="Write an update"
                                     placeholder={others.length ? "Write an update… type @ to tag" : "Write an update…"} enterKeyHint={touch ? "enter" : "send"}
-                                    onChange={(e) => { setText(e.target.value); mn.detect(e.target.value, e.target.selectionStart); }}
+                                    onChange={(e) => { typing.emitTyping(!!e.target.value.trim()); setText(e.target.value); mn.detect(e.target.value, e.target.selectionStart); }}
+                                    onBlur={() => typing.emitTyping(false)}
                                     onSelect={(e) => mn.detect(e.target.value, e.target.selectionStart)} onKeyDown={onKey}
                                     onPaste={(e) => { if (e.clipboardData?.files?.length) addFiles(e.clipboardData.files); }} />
                                 <SendOrMic canSend={canSend} hasContent={hasContent} rec={rec} onSend={send} />
