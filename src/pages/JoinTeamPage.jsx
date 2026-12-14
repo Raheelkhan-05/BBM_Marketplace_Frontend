@@ -164,20 +164,24 @@ export default function JoinTeamPage() {
                             <div className="jt-head">
                                 <span className="jt-pi"><Users className="ic" style={{ width: 26, height: 26 }} /></span>
                                 <h1>Join {info.companyName}'s team</h1>
-                                <p>You've been invited to join <b>{info.companyName}</b> on BBM as a <b>{isSales ? "salesperson" : "team member"}</b>.</p>
+                                <p>You've been invited to join <b>{info.companyName}</b> on BBM as {info.roleName
+                                    ? <b>{info.roleName}</b>
+                                    : <>a <b>{isSales ? "salesperson" : "team member"}</b></>}.</p>
 
                             </div>
 
-                            <div className="jt-note">
-                                <ShieldCheck className="ic" />
-                                {isSales ? (
-                                    <div><b>You'll get your own sales workspace for {info.companyName}.</b> You'll see only the customers
-                                        assigned to you or added by you. Marketplace, orders and chats are not part of this role.</div>
-                                ) : (
-                                    <div><b>You'll be added to this company's team.</b> You'll work inside the company's account, with the same
-                                        access as the company: orders, chats, enquiries and products. Your team admin can see the actions you take.</div>
-                                )}
-                            </div>
+                            {!info.roleName && (
+                                <div className="jt-note">
+                                    <ShieldCheck className="ic" />
+                                    {isSales ? (
+                                        <div><b>You'll get your own sales workspace for {info.companyName}.</b> You'll see only the customers
+                                            assigned to you or added by you. Marketplace, orders and chats are not part of this role.</div>
+                                    ) : (
+                                        <div><b>You'll be added to this company's team.</b> You'll work inside the company's account, with the same
+                                            access as the company: orders, chats, enquiries and products. Your team admin can see the actions you take.</div>
+                                    )}
+                                </div>
+                            )}
 
                             {stage === "ready" ? (
                                 <>

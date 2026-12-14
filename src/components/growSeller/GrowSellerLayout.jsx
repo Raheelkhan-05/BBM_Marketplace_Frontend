@@ -14,6 +14,7 @@ import { toTop } from "../grow/GrowAuthFlow.jsx";
 import Ic from "./Ic.jsx";
 import { GrowSellerCtx } from "../../context/GrowSellerContext.js";
 import GrowTabs from "./GrowTabs.jsx";
+import { useAccess } from "../../access/access.js";
 import "./grow-seller.css";
 import useOrderBookToast from "../../hooks/useOrderBookToast.js";
 // import BottomNavStrip from "../BottomNavStrip.jsx";
@@ -26,6 +27,7 @@ export default function GrowSellerLayout() {
     const { reportWallet } = useListings();
     const nav = useNavigate();
     const { pathname } = useLocation();
+    const { canPath } = useAccess();
 
     const [root, setRoot] = useState(null);
     const [toast, setToast] = useState("");
@@ -164,10 +166,12 @@ export default function GrowSellerLayout() {
                         </SmartLink>
                         {/* <nav className="tabs" aria-label="Main">{TABS.map(tabLink)}</nav> */}
                         <span className="sp" />
-                        <button className={`wl${blocked ? " neg" : ""}`} type="button" aria-label="Open wallet" onClick={openWallet}>
-                            <span className="wi"><Ic n="wallet" /></span>
-                            <span><small>{blocked ? "Orders paused" : "Wallet"}</small><b>{balance}</b></span>
-                        </button>
+                        {canPath("/sell/wallet") && (
+                            <button className={`wl${blocked ? " neg" : ""}`} type="button" aria-label="Open wallet" onClick={openWallet}>
+                                <span className="wi"><Ic n="wallet" /></span>
+                                <span><small>{blocked ? "Orders paused" : "Wallet"}</small><b>{balance}</b></span>
+                            </button>
+                        )}
                     </div>
                 </header>
                 <GrowTabs />

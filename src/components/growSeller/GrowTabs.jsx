@@ -8,6 +8,7 @@ import { LayoutGrid, Package, UserCog, Megaphone, Receipt, Truck, TrendingUp, Me
 import useGrowBadges from "./useGrowBadges.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useOrderBookPending from "../../hooks/useOrderBookPending.js";
+import { useAccess } from "../../access/access.js";
 import "./grow-modules.css";
 
 const TABS = [
@@ -41,7 +42,8 @@ export default function GrowTabs() {
     const { effectiveLoggedIn, profile } = useAuth();
     const teamRole = profile?.team?.role;
     const canManageTeam = effectiveLoggedIn && (!teamRole || teamRole === "admin"); // same rule as the monitor
-    const tabs = useMemo(() => TABS.filter((t) => !t.admin || canManageTeam), [canManageTeam]);
+    const { canPath } = useAccess();
+    const tabs = useMemo(() => TABS.filter((t) => (!t.admin || canManageTeam) && canPath(t.to)), [canManageTeam, canPath]);
     // Same hook the Grow FAB uses, so the numbers always match.
     const counts = useGrowBadges();
     const pendingOB = useOrderBookPending();

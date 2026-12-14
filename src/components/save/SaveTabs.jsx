@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useHomeFilters } from "../../context/HomeFiltersContext.jsx";
 import { LayoutGrid, Pin, Megaphone, Receipt, ShoppingCart, MessageSquare, Truck, HandCoins, Compass, ChevronDown, X } from "lucide-react";
 import useSaveBadges from "./useSaveBadges.js";
+import { useAccess } from "../../access/access.js";
 import "../growSeller/grow-modules.css";
 
 // `exact`: only highlight on the exact path (Home lives at /buy, the parent of every other tab).
@@ -41,6 +42,7 @@ const MIN_SCROLLABLE = 360;  // page must be long enough to still scroll after c
 export default function SaveTabs() {
     const { pathname } = useLocation();
     const counts = useSaveBadges();
+    const { canPath } = useAccess();
 
     const rootRef = useRef(null);
     const panelRef = useRef(null);
@@ -222,7 +224,7 @@ export default function SaveTabs() {
                 <div className="gn-gridwrap">
                     <div className="gn-clip">
                         <div ref={tilesRef} id="gn-tiles" className="gn-tiles-sv">
-                            {SAVE_TABS.map((t) => {
+                            {SAVE_TABS.filter((t) => canPath(t.to)).map((t) => {
                                 const active = current === t;
                                 const n = t.badge ? counts[t.badge] || 0 : 0;
                                 return (

@@ -35,7 +35,7 @@ import AnalyticsBridge from "./components/analytics/AnalyticsBridge.jsx";
 import PaymentAppBridge from "./components/PaymentAppBridge.jsx";
 import PaymentAppHandoff from "./components/PaymentAppHandoff.jsx";
 import ImpersonationBanner from "./components/ImpersonationBanner.jsx";
-
+import { AccessGate } from "./access/access.js";
 import GrowAdsPage from "./pages/GrowAdsPage.jsx";
 
 // Every page below is now its own JS chunk instead of one bundle that
@@ -134,6 +134,7 @@ function App() {
         <BrowserRouter>
           <ScrollToTop />
           <OnboardingGate />
+          {/* <AccessGate /> */}
           <AnalyticsBridge />
           <PaymentAppBridge />
           <PaymentAppHandoff />
@@ -156,127 +157,128 @@ function App() {
             <PendingPaymentGate />
             {/* <ContactsBootstrapper /> */}
           </DeferredMount>
+          <AccessGate>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route element={<AppShell />}>
+                  <Route element={<AuthLayout />}>
+                    <Route path="/login" element={<AuthPage />} />
+                  </Route>
+                  <Route path="/join-team" element={<JoinTeamPage />} />
+                  {/* Admin "act as user" entry: exchanges the one-time code from the admin panel for a session. */}
+                  <Route path="/impersonate" element={<ImpersonatePage />} />
 
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route element={<AppShell />}>
-                <Route element={<AuthLayout />}>
-                  <Route path="/login" element={<AuthPage />} />
-                </Route>
-                <Route path="/join-team" element={<JoinTeamPage />} />
-                {/* Admin "act as user" entry: exchanges the one-time code from the admin panel for a session. */}
-                <Route path="/impersonate" element={<ImpersonatePage />} />
-
-                {/* Public policy / information pages. Must stay reachable without
+                  {/* Public policy / information pages. Must stay reachable without
                     login: payment-gateway and bank reviewers open them logged out.
                     Real HTML for these routes is written at build time by
                     scripts/prerender-public.mjs. */}
-                <Route path="/terms" element={<TermsPage />} />
-                <Route path="/privacy-policy" element={<PrivacyPage />} />
-                <Route path="/refund-policy" element={<RefundPolicyPage />} />
-                <Route path="/contact" element={<ContactPage />} />
-                <Route path="/services" element={<ServicesPage />} />
-                <Route path="/pricing" element={<PricingPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/privacy-policy" element={<PrivacyPage />} />
+                  <Route path="/refund-policy" element={<RefundPolicyPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/services" element={<ServicesPage />} />
+                  <Route path="/pricing" element={<PricingPage />} />
 
-                {/* URLs reviewers and search engines commonly guess */}
-                <Route path="/terms-and-conditions" element={<Navigate to="/terms" replace />} />
-                <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
-                <Route path="/refund-and-cancellation" element={<Navigate to="/refund-policy" replace />} />
-                <Route path="/refund" element={<Navigate to="/refund-policy" replace />} />
-                <Route path="/cancellation-policy" element={<Navigate to="/refund-policy" replace />} />
-                <Route path="/return-policy" element={<Navigate to="/refund-policy" replace />} />
-                <Route path="/contact-us" element={<Navigate to="/contact" replace />} />
-                <Route path="/fees" element={<Navigate to="/pricing" replace />} />
+                  {/* URLs reviewers and search engines commonly guess */}
+                  <Route path="/terms-and-conditions" element={<Navigate to="/terms" replace />} />
+                  <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+                  <Route path="/refund-and-cancellation" element={<Navigate to="/refund-policy" replace />} />
+                  <Route path="/refund" element={<Navigate to="/refund-policy" replace />} />
+                  <Route path="/cancellation-policy" element={<Navigate to="/refund-policy" replace />} />
+                  <Route path="/return-policy" element={<Navigate to="/refund-policy" replace />} />
+                  <Route path="/contact-us" element={<Navigate to="/contact" replace />} />
+                  <Route path="/fees" element={<Navigate to="/pricing" replace />} />
 
-                <Route path="/payment/return" element={<PaymentReturnPage />} />
+                  <Route path="/payment/return" element={<PaymentReturnPage />} />
 
-                {/* Single, shareable enquiry. Standalone (own header, no Layout / GrowSellerRoot)
+                  {/* Single, shareable enquiry. Standalone (own header, no Layout / GrowSellerRoot)
                     so a link opened by someone who isn't a seller yet still renders. */}
-                <Route path="/sell/enquiry/:id" element={<GrowEnquiryDetailPage />} />
+                  <Route path="/sell/enquiry/:id" element={<GrowEnquiryDetailPage />} />
 
-                <Route element={<SalespersonRedirect><Layout /></SalespersonRedirect>}>
-                  <Route path="/" element={<Navigate to="/home" replace />} />
+                  <Route element={<SalespersonRedirect><Layout /></SalespersonRedirect>}>
+                    <Route path="/" element={<Navigate to="/home" replace />} />
 
-                  <Route path="/home" element={<HomePage />} />
-                  <Route path="/cart" element={<RequireAuth><SaveCartPage /></RequireAuth>} />
+                    <Route path="/home" element={<HomePage />} />
+                    <Route path="/cart" element={<RequireAuth><SaveCartPage /></RequireAuth>} />
 
-                  <Route path="/brand-item/:idOrSlug/sellers" element={<BrandItemSellersPage />} />
+                    <Route path="/brand-item/:idOrSlug/sellers" element={<BrandItemSellersPage />} />
 
-                  <Route path="/seller/marketing" element={<RequireAuth><SellerMarketingPage /></RequireAuth>} />
+                    <Route path="/seller/marketing" element={<RequireAuth><SellerMarketingPage /></RequireAuth>} />
 
-                  <Route path="/brands" element={<BrandsPage />} />
-                  <Route path="/brand/:brandName" element={<HomePage />} />
+                    <Route path="/brands" element={<BrandsPage />} />
+                    <Route path="/brand/:brandName" element={<HomePage />} />
 
-                  <Route path="/sellers" element={<SellersPage />} />
-                  <Route path="/seller/:shopSlug" element={<HomePage />} />
+                    <Route path="/sellers" element={<SellersPage />} />
+                    <Route path="/seller/:shopSlug" element={<HomePage />} />
 
-                  <Route path="/shop/:slug" element={<ShopRoute />} />
-                  <Route path="/product/:id" element={<ProductDetailPage />} />
+                    <Route path="/shop/:slug" element={<ShopRoute />} />
+                    <Route path="/product/:id" element={<ProductDetailPage />} />
 
-                  <Route path="/p/:submissionId" element={<SharedProductPage />} />
-                </Route>
-
-                <Route element={<GrowProviders />}>
-                  <Route element={<GrowLayout />}>
-                    <Route path="/sell" element={<GrowEntry />} />
-                    <Route path="/sell/details" element={<GrowPage />} />
-                    {/* "I want to sell this" from the catalogue: locked-identity add-product wizard */}
-                    <Route path="/sell/sell/:brandId" element={<GrowSellItemPage />} />
-                    <Route path="/sell/enquiry/:enquiryId/add-product" element={<GrowQuoteProductPage />} />
-                    <Route path="/sell/enquiry/:enquiryId/add-product/:brandId" element={<GrowQuoteProductPage />} />
+                    <Route path="/p/:submissionId" element={<SharedProductPage />} />
                   </Route>
 
-                  <Route element={<GrowSellerRoot />}>
-                    <Route path="/sell/dashboard/*" element={<GrowDashboardPage />} />
-                    <Route path="/sell/enquiries" element={<GrowEnquiriesPage />} />
-                    <Route path="/sell/transport" element={<GrowTransportPage />} />
-                    <Route path="/sell/chat/:conversationId?" element={<GrowChatPage />} />
-                    <Route path="/sell/products" element={<GrowProductsPage />} />
-                    <Route path="/sell/bulk" element={<GrowBulkUploadPage />} />
-                    <Route path="/sell/wallet" element={<GrowWalletPage />} />
-                    <Route path="/sell/shop" element={<GrowStorePage />} />
-                    <Route element={<GrowOrdersShell />}>
-                      <Route path="/sell/orders" element={<GrowOrdersPage />} />
-                      <Route path="/sell/order-book" element={<GrowOrderBookPage />} />
+                  <Route element={<GrowProviders />}>
+                    <Route element={<GrowLayout />}>
+                      <Route path="/sell" element={<GrowEntry />} />
+                      <Route path="/sell/details" element={<GrowPage />} />
+                      {/* "I want to sell this" from the catalogue: locked-identity add-product wizard */}
+                      <Route path="/sell/sell/:brandId" element={<GrowSellItemPage />} />
+                      <Route path="/sell/enquiry/:enquiryId/add-product" element={<GrowQuoteProductPage />} />
+                      <Route path="/sell/enquiry/:enquiryId/add-product/:brandId" element={<GrowQuoteProductPage />} />
                     </Route>
-                    <Route path="/sell/orders/:id" element={<GrowOrderDetailPage />} />
-                    <Route path="/sell/order-book/:id" element={<GrowOrderBookDetailPage />} />
-                    <Route path="/sell/customers" element={<GrowCustomersPage />} />
-                    <Route path="/sell/ads" element={<GrowAdsPage />} />
-                  </Route>
 
-                  <Route element={<SalesMonitorLayout />}>
-                    <Route path="/sales/monitor/*" element={<SalesMonitorRoutes />} />
-                  </Route>
+                    <Route element={<GrowSellerRoot />}>
+                      <Route path="/sell/dashboard/*" element={<GrowDashboardPage />} />
+                      <Route path="/sell/enquiries" element={<GrowEnquiriesPage />} />
+                      <Route path="/sell/transport" element={<GrowTransportPage />} />
+                      <Route path="/sell/chat/:conversationId?" element={<GrowChatPage />} />
+                      <Route path="/sell/products" element={<GrowProductsPage />} />
+                      <Route path="/sell/bulk" element={<GrowBulkUploadPage />} />
+                      <Route path="/sell/wallet" element={<GrowWalletPage />} />
+                      <Route path="/sell/shop" element={<GrowStorePage />} />
+                      <Route element={<GrowOrdersShell />}>
+                        <Route path="/sell/orders" element={<GrowOrdersPage />} />
+                        <Route path="/sell/order-book" element={<GrowOrderBookPage />} />
+                      </Route>
+                      <Route path="/sell/orders/:id" element={<GrowOrderDetailPage />} />
+                      <Route path="/sell/order-book/:id" element={<GrowOrderBookDetailPage />} />
+                      <Route path="/sell/customers" element={<GrowCustomersPage />} />
+                      <Route path="/sell/ads" element={<GrowAdsPage />} />
+                    </Route>
 
-                  <Route path="/buy" element={<SaveLayout />}>
-                    <Route index element={<SaveEntry />} />
-                    <Route path="dashboard" element={<SaveDashboardPage />} />
-                    <Route path="rfq" element={<SaveHomePage />} />
-                    <Route path="orders" element={<SaveOrdersPage />} />
-                    <Route path="chat/:conversationId?" element={<SaveChatPage />} />
-                    <Route path="transport" element={<SaveTransportPage />} />
-                    <Route path="orders/:id" element={<SaveOrderDetailPage />} />
-                    <Route path="cart" element={<SaveCartPage />} />
-                    <Route path="credit" element={<SaveCreditPage />} />
-                  </Route>
+                    <Route element={<SalesMonitorLayout />}>
+                      <Route path="/sales/monitor/*" element={<SalesMonitorRoutes />} />
+                    </Route>
 
-                  <Route path="/sales" element={<SalesLayout />}>
-                    <Route index element={<Navigate to="dashboard" replace />} />
-                    <Route path="dashboard" element={<SalesDashboardPage />} />
-                    <Route path="customers" element={<SalesCustomersPage />} />
-                    <Route path="enquiries" element={<SalesEnquiriesPage />} />
-                    <Route path="enquiries/:threadId" element={<SalesThreadPage />} />
-                    <Route path="tasks" element={<SalesTasksPage base="/sales/tasks" />} />
-                    <Route path="tasks/:taskId" element={<SalesTaskThreadPage listPath="/sales/tasks" />} />
-                    {/* <Route path="pipeline" element={<SalesPipelinePage />} /> */}
-                    <Route path="order-book" element={<SalesOrderBookPage />} />
-                    <Route path="order-book/:id" element={<SalesOrderBookDetailPage />} />
+                    <Route path="/buy" element={<SaveLayout />}>
+                      <Route index element={<SaveEntry />} />
+                      <Route path="dashboard" element={<SaveDashboardPage />} />
+                      <Route path="rfq" element={<SaveHomePage />} />
+                      <Route path="orders" element={<SaveOrdersPage />} />
+                      <Route path="chat/:conversationId?" element={<SaveChatPage />} />
+                      <Route path="transport" element={<SaveTransportPage />} />
+                      <Route path="orders/:id" element={<SaveOrderDetailPage />} />
+                      <Route path="cart" element={<SaveCartPage />} />
+                      <Route path="credit" element={<SaveCreditPage />} />
+                    </Route>
+
+                    <Route path="/sales" element={<SalesLayout />}>
+                      <Route index element={<Navigate to="dashboard" replace />} />
+                      <Route path="dashboard" element={<SalesDashboardPage />} />
+                      <Route path="customers" element={<SalesCustomersPage />} />
+                      <Route path="enquiries" element={<SalesEnquiriesPage />} />
+                      <Route path="enquiries/:threadId" element={<SalesThreadPage />} />
+                      <Route path="tasks" element={<SalesTasksPage base="/sales/tasks" />} />
+                      <Route path="tasks/:taskId" element={<SalesTaskThreadPage listPath="/sales/tasks" />} />
+                      {/* <Route path="pipeline" element={<SalesPipelinePage />} /> */}
+                      <Route path="order-book" element={<SalesOrderBookPage />} />
+                      <Route path="order-book/:id" element={<SalesOrderBookDetailPage />} />
+                    </Route>
                   </Route>
                 </Route>
-              </Route>
-            </Routes>
-          </Suspense>
+              </Routes>
+            </Suspense>
+          </AccessGate>
         </BrowserRouter>
       </SocketProvider>
     </AuthProvider>

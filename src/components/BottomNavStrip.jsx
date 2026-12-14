@@ -39,6 +39,7 @@ import NotificationTimeline from "./NotificationTimeline.jsx";
 // import TeamPanel from "./team/TeamPanel.jsx";
 // import SalesMonitorPanel from "./team/SalesMonitorPanel.jsx";
 import { stampOf } from "../utils/notificationDisplay.js";
+import { useAccess } from "../access/access.js";
 import { isSellerReady } from "./growSeller/growSeller.js";
 import useGrowBadges from "./growSeller/useGrowBadges.js";
 
@@ -438,6 +439,8 @@ export default function BottomNavStrip({ onOpenRfq }) {
 
     const growBadges = useGrowBadges();
 
+    const { areaHome } = useAccess();
+
     // Console state. Declared up here because values derived below (canChat) read `tab`.
     const [pageOpen, setPageOpen] = useState(false);
     const [everOpened, setEverOpened] = useState(false); // notifications list mounts on first open only
@@ -490,14 +493,19 @@ export default function BottomNavStrip({ onOpenRfq }) {
     const growTo = effectiveLoggedIn && isSellerReady(profile, token) ? "/sell/dashboard" : "/sell";
 
     // Always the same three tiles, in the same order: Sellers, Buy, Sell.
-    const tiles = [TILES.save, TILES.grow].map((t) => ({
-        ...t,
-        to: t.to,
-        size: isDesktop ? (t.raised ? DESKTOP_SIZE_RAISED : DESKTOP_SIZE) : MOBILE_SIZE,
-        icon: isDesktop ? (t.raised ? 22 : 20) : 24,
-        ping: !!t.raised,
-        badge: t.key === "grow" ? growBadges.total : 0,
-    }));
+    const tiles = [TILES.save, TILES.grow].flatMap((t) => {
+        const area = t.key === "grow" ? "sell" : "buy";
+        const home = areaHome(area);
+        if (!home) return [];
+        return [{
+            ...t,
+            to: home === `/${area}` ? t.to : home,
+            size: isDesktop ? (t.raised ? DESKTOP_SIZE_RAISED : DESKTOP_SIZE) : MOBILE_SIZE,
+            icon: isDesktop ? (t.raised ? 22 : 20) : 24,
+            ping: !!t.raised,
+            badge: t.key === "grow" ? growBadges.total : 0,
+        }];
+    });
 
     const goTile = (t) => {
         setPageOpen(false);
