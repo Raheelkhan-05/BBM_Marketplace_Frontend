@@ -9,12 +9,14 @@ import useGrowBadges from "./useGrowBadges.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useOrderBookPending from "../../hooks/useOrderBookPending.js";
 import { useAccess } from "../../access/access.js";
+import useSellerQaPending from "../../hooks/useSellerQaPending.js";
 import "./grow-modules.css";
 
 const TABS = [
     { key: "dashboard", to: "/sell/dashboard", label: "Dashboard", Icon: LayoutGrid, a: "var(--bl, #1E78D6)", ai: "var(--bt, #0F63B5)", match: ["/sell/dashboard"] },
     { key: "products", to: "/sell/products", label: "Products", Icon: Package, a: "var(--go, #FFD60A)", c: "#06161C", ai: "#9A7400", match: ["/sell/products"] },
     { key: "enquiries", to: "/sell/enquiries", label: "Enquiries", Icon: Megaphone, a: "var(--or, #F4511E)", ai: "var(--ot, #C23A0B)", match: ["/sell/enquiries", "/sell/enquiry"] },
+    { key: "questions", to: "/sell/questions", label: "Questions", Icon: MessageSquare, a: "var(--bl, #1E78D6)", ai: "var(--bt, #0F63B5)", match: ["/sell/questions"] },
     { key: "orders", to: "/sell/orders", label: "Orders", Icon: Receipt, a: "var(--gr, #22A06B)", ai: "var(--gt, #12794A)", match: ["/sell/orders", "/sell/order-book"] },
     // { key: "orderbook", to: "/grow/order-book", label: "Order Book", Icon: BookOpen, a: "var(--vi, #6D3FD1)", ai: "var(--vi, #6D3FD1)", match: ["/grow/order-book"] },
     { key: "transport", to: "/sell/transport", label: "Transport", Icon: Truck, a: "var(--tt, #0D6E7E)", ai: "var(--tt, #0D6E7E)", match: ["/sell/transport"] },
@@ -47,6 +49,7 @@ export default function GrowTabs() {
     // Same hook the Grow FAB uses, so the numbers always match.
     const counts = useGrowBadges();
     const pendingOB = useOrderBookPending();
+    const qaPending = useSellerQaPending();
 
     const rootRef = useRef(null);
     const tilesRef = useRef(null);
@@ -161,7 +164,7 @@ export default function GrowTabs() {
                                 const active = current === t;
                                 // const n = counts[t.key] || 0;
                                 // const n = t.key === "orderbook" ? pendingOB : counts[t.key] || 0;
-                                const n = t.key === "orders" ? (counts.orders || 0) + pendingOB : counts[t.key] || 0;
+                                const n = t.key === "orders" ? (counts.orders || 0) + pendingOB : t.key === "questions" ? qaPending : counts[t.key] || 0;
 
                                 return (
                                     <Link

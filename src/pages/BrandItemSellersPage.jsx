@@ -54,6 +54,7 @@ import { addToCart, updateCartItem, removeFromCart } from "../utils/cartApi.js";
 import { purchaseLimits } from "../utils/pricing.js";
 import { track } from "../lib/analytics.js";
 import { resizedImageUrl } from "../utils/imageUrl";
+import ProductQA from "../components/qa/ProductQA.jsx";
 
 const C = {
     ink: "#0B1116", muted: "#667077", primary: "#000000", secondary: "#000000",
@@ -1219,6 +1220,18 @@ function SellerRow({
                             onRequireLogin={onRequireLogin} onToast={onToast} onBuy={onBuy} />
                     ) : null}
                 </div>
+
+                {/* Questions & answers: full width under the row, never triggers the row's "buy" click */}
+                <div className="col-span-full">
+                    <ProductQA
+                        submissionId={s.submission_id}
+                        sellerName={s.display_name}
+                        isOwn={isOwn}
+                        isLoggedIn={isLoggedIn}
+                        onRequireLogin={onRequireLogin}
+                        onToast={onToast}
+                    />
+                </div>
             </div>
         </Fragment>
     );
@@ -1812,7 +1825,7 @@ export default function BrandItemSellersPage() {
                                                 slideTick={slideTick}
                                                 onBuy={(intent) => handleBuySeller(s, intent)}
                                                 onToast={(message) => showToast(message, 2200)}
-                                                onRequireLogin={() => requireLogin("Login to add items to your cart and place an order.")}
+                                                onRequireLogin={(m) => requireLogin(typeof m === "string" ? m : "Login to add items to your cart and place an order.")}
                                                 onOwnApply={(payload) => handleOwnPriceSave(s.submission_id, payload)}
                                                 onEditOwn={setEditingSubmissionId}
                                             />

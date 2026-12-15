@@ -7,7 +7,7 @@ const p = (key, label, to, re) => ({ key, label, to, re, area: key.split(".")[0]
 export const PERMISSIONS = [
     p("sell.tasks", "Tasks", "/sell/dashboard", /^\/sell\/dashboard/),
     p("sell.products", "Products", "/sell/products", /^\/sell\/(products|bulk|sell)(\/|$)/),
-    p("sell.enquiries", "Enquiries", "/sell/enquiries", /^\/sell\/(enquiries|enquiry)(\/|$)/),
+    p("sell.enquiries", "Enquiries & Questions", "/sell/enquiries", /^\/sell\/(enquiries|enquiry|questions)(\/|$)/),
     p("sell.orders", "Orders & Order Book", "/sell/orders", /^\/sell\/(orders|order-book)(\/|$)/),
     p("sell.transport", "Transport", "/sell/transport", /^\/sell\/transport/),
     p("sell.shop", "Shop", "/sell/shop", /^\/sell\/shop/),

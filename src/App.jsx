@@ -71,6 +71,7 @@ const GrowOrderDetailPage = lazy(() => import("./pages/GrowOrderDetailPage.jsx")
 const GrowWalletPage = lazy(() => import("./pages/GrowWalletPage.jsx"));
 const GrowStorePage = lazy(() => import("./pages/GrowStorePage.jsx"));
 const GrowChatPage = lazy(() => import("./pages/GrowChatPage.jsx"));
+const SellerQuestionsPage = lazy(() => import("./pages/SellerQuestionsPage.jsx"));
 const GrowTransportPage = lazy(() => import("./pages/GrowTransportPage.jsx"));
 // const GrowDashboardPage = lazy(() => import("./pages/GrowDashboardPage.jsx"));
 const GrowDashboardPage = lazy(() => import("./pages/SellDashboardPage.jsx"));
@@ -230,6 +231,7 @@ function App() {
                     <Route element={<GrowSellerRoot />}>
                       <Route path="/sell/dashboard/*" element={<GrowDashboardPage />} />
                       <Route path="/sell/enquiries" element={<GrowEnquiriesPage />} />
+                      <Route path="/sell/questions" element={<SellerQuestionsPage />} />
                       <Route path="/sell/transport" element={<GrowTransportPage />} />
                       <Route path="/sell/chat/:conversationId?" element={<GrowChatPage />} />
                       <Route path="/sell/products" element={<GrowProductsPage />} />

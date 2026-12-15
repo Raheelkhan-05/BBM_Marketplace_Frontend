@@ -141,6 +141,8 @@ import useCategoryTree from "../../hooks/useCategoryTree.js"; // default import 
 import { shortLabel } from "../../hooks/useCategories.js";
 import StoreCheckoutBar from "./StoreCheckoutBar.jsx";
 
+import ProductQA from "../qa/ProductQA.jsx";
+
 import BuyNowModal from "../BuyNowModal";
 import { shareProductLink } from "../../utils/share.js";
 import { useSocket } from "../../context/SocketContext.jsx";
@@ -2277,6 +2279,15 @@ function ShopOfferCard({ seller, includeGst, token, isLoggedIn, outOfStock, notD
                 <OfferActions variant="shop" seller={seller} includeGst={includeGst} token={token} isLoggedIn={isLoggedIn}
                     onRequireLogin={onRequireLogin} onBuyNow={onBuy} onToast={onToast} />
             )}
+
+            <ProductQA
+                submissionId={seller.submission_id}
+                sellerName={seller.display_name}
+                isOwn={isOwn}
+                isLoggedIn={isLoggedIn}
+                onRequireLogin={onRequireLogin}
+                onToast={onToast}
+            />
         </div>
     );
 }
@@ -2879,6 +2890,16 @@ function SellerDropdown({
                                                     onToast={onToast}
                                                 />
                                             )}
+
+                                            {/* ROW 6: QUESTIONS & ANSWERS */}
+                                            <ProductQA
+                                                submissionId={s.submission_id}
+                                                sellerName={s.display_name}
+                                                isOwn={isOwn}
+                                                isLoggedIn={isLoggedIn}
+                                                onRequireLogin={onRequireLogin}
+                                                onToast={onToast}
+                                            />
                                         </motion.div>
                                     </Fragment>
 
@@ -4637,7 +4658,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                                                                                     isLoggedIn={isLoggedIn}
                                                                                     isOwnShop={myShopActive}
                                                                                     buyerAddress={buyerAddress}
-                                                                                    onRequireLogin={() => requireLogin("Login to view real seller pricing.")}
+                                                                                    onRequireLogin={(m) => requireLogin(typeof m === "string" ? m : "Login to view real seller pricing.")}
                                                                                     onBuy={(seller, intent) => handleBuySeller(item, seller, intent)}
                                                                                     onShare={(seller) => handleShareProduct(item, seller)}
                                                                                     onEdit={(submissionId) => setEditingSubmissionId(submissionId)}
@@ -4670,7 +4691,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                                                                                         includeGst={includeGst}
                                                                                         sortMode={sellerSortMode}
                                                                                         isLoggedIn={isLoggedIn}
-                                                                                        onRequireLogin={() => requireLogin("Login to view real seller pricing.")}
+                                                                                        onRequireLogin={(m) => requireLogin(typeof m === "string" ? m : "Login to view real seller pricing.")}
                                                                                         onSortModeChange={setSellerSortMode}
                                                                                         currentUserId={currentUserId}
                                                                                         buyerAddress={buyerAddress}
