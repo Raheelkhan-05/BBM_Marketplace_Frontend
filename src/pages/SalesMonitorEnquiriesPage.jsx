@@ -2,7 +2,9 @@
 // Every enquiry of the company, same look as the salesperson's list, plus who created it, who updated it last,
 // the lead heat (Hot / Warm / Cold / Dead), a heat filter, and the COMPANY's lists: admins create and manage them
 // here ("Manage"), filter by them (with or without an employee picked) and read the list history.
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { saveSnap, takeSnap, restoreScroll } from "../utils/listSnapshot.js";
+import { nsOf } from "../utils/salesThreadCache.js";
 import { Link, useLocation } from "react-router-dom";
 import { Receipt, Inbox, Loader2, Trophy, XCircle, Bell, PhoneCall, History } from "lucide-react";
 import { dateTime, listTime, qty } from "../components/sales/salesThreadFmt.js";
@@ -17,6 +19,7 @@ import MonitorFilters from "../components/team/monitor/MonitorFilters.jsx";
 import { HEATS, HeatBadge } from "../components/sales/salesHeat.jsx";
 import SalesListFilter from "../components/sales/lists/SalesListFilter.jsx";
 import SalesListManager from "../components/sales/lists/SalesListManager.jsx";
+import useListScrollRestore, { saveListScroll } from "../hooks/useListScrollRestore.js";
 import { ListChip } from "../components/sales/lists/ListUi.jsx";
 import "../components/sales/sales-threads.css";
 import "../components/sales/sales-threads.cold.css";
@@ -87,9 +90,24 @@ const Row = memo(function Row({ t, from }) {
 export default function SalesMonitorEnquiriesPage() {
     const { token } = useAuth();
     const loc = useLocation();
+    const snapId = `${nsOf(token)}|monitor|${loc.pathname}${loc.search}`;
+    const snapRef = useRef(undefined);
+    if (snapRef.current === undefined) snapRef.current = takeSnap(snapId);
+    const snap = snapRef.current;
+
     const f = useMonitorFilters();
-    const list = useMonitorList(fetchMonitorEnquiries, token, f.params);
+    const list = useMonitorList(fetchMonitorEnquiries, token, f.params, true, snap?.d);
+
+    // before the first paint: the rows are already rendered, so the page is tall enough to scroll
+    useLayoutEffect(() => { if (snap?.restore) restoreScroll(snap.y); }, []); // eslint-disable-line react-hooks/exhaustive-deps
     const sentinelRef = useInfiniteScrollSentinel(list.loadMore, { lookahead: 600, disabled: list.loading || list.loadingMore || !list.hasMore });
+    const listId = `monitor-enquiries|${loc.search}`;
+    useListScrollRestore(listId, {
+        count: list.items.length,
+        busy: list.loading || list.loadingMore,
+        hasMore: list.hasMore,
+        loadMore: list.loadMore,
+    });
     const from = `${loc.pathname}${loc.search}`;
     const hc = list.heatCounts;   // only shown once the server sends them
 
@@ -147,7 +165,8 @@ export default function SalesMonitorEnquiriesPage() {
             {list.loading && list.items.length === 0 ? (
                 <div className="st-list">{[0, 1, 2, 3].map((i) => <div key={i} className="st-sk tall" />)}</div>
             ) : list.items.length > 0 ? (
-                <ul className={`st-list${list.loading ? " busy" : ""}`}>{list.items.map((t) => <Row key={t.id} t={t} from={from} />)}</ul>
+                <ul className={`st-list${list.loading ? " busy" : ""}`}
+                    onClickCapture={(e) => { if (e.target.closest?.("a.st-row")) saveSnap(snapId, loc.pathname, list.getState()); }}>{list.items.map((t) => <Row key={t.id} t={t} from={from} />)}</ul>
             ) : !list.loading && !list.error && (
                 <div className="st-empty-card" style={{ marginTop: 10 }}>
                     <Inbox size={22} />

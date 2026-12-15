@@ -7,14 +7,14 @@ const PAGE = 15;
 const MAX_PAGE = 100;
 const mergeUnique = (prev, inc) => { const s = new Set(prev.map((i) => i.id)); return [...prev, ...inc.filter((i) => !s.has(i.id))]; };
 
-export default function useMonitorList(fetcher, token, params, enabled = true) {
+export default function useMonitorList(fetcher, token, params, enabled = true, seed = null) {
     const { socket } = useSocket() || {};
-    const [items, setItems] = useState([]);
-    const [total, setTotal] = useState(0);
-    const [counts, setCounts] = useState({});
-    const [heatCounts, setHeatCounts] = useState(null);
-    const [hasMore, setHasMore] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [items, setItems] = useState(seed?.items ?? []);
+    const [total, setTotal] = useState(seed?.total ?? 0);
+    const [counts, setCounts] = useState(seed?.counts ?? {});
+    const [heatCounts, setHeatCounts] = useState(seed?.heatCounts ?? null);
+    const [hasMore, setHasMore] = useState(!!seed?.hasMore);
+    const [loading, setLoading] = useState(!seed);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState("");
 
@@ -22,7 +22,12 @@ export default function useMonitorList(fetcher, token, params, enabled = true) {
     const paramsKey = JSON.stringify(params);
     const seq = useRef(0);
     const ctl = useRef(null);
-    const itemsRef = useRef([]);
+    const hasMoreRef = useRef(!!seed?.hasMore);
+    hasMoreRef.current = hasMore;
+    const itemsRef = useRef(seed?.items ?? []);
+    const loadedKey = useRef(seed ? paramsKey : null);   // filters the rows on screen belong to
+    const stateRef = useRef(null);
+    stateRef.current = { items, total, counts, heatCounts, hasMore };
 
     const load = useCallback(async (offset, append, silent = false) => {
         ctl.current?.abort();
@@ -36,9 +41,14 @@ export default function useMonitorList(fetcher, token, params, enabled = true) {
             const res = await fetcher(token, { ...paramsRef.current, limit, offset }, c.signal);
             if (my !== seq.current) return;
             if (!res.success) { if (!silent) { setError(res.message || "Couldn't load the list."); setHasMore(false); } return; }
-            const next = append ? mergeUnique(itemsRef.current, res.items || []) : res.items || [];
+            const fresh = res.items || [];
+            const old = itemsRef.current;
+            const next = append ? mergeUnique(old, fresh)
+                : silent && old.length > fresh.length ? [...fresh, ...old.slice(fresh.length)]   // keep scrolled-in pages
+                    : fresh;
             itemsRef.current = next;
-            setItems(next); setTotal(res.total ?? next.length); setHasMore(!!res.hasMore);
+            setItems(next); setTotal(res.total ?? next.length);
+            setHasMore(silent && old.length > fresh.length ? hasMoreRef.current : !!res.hasMore);
             if (res.counts) setCounts(res.counts);
             if (res.heatCounts) setHeatCounts(res.heatCounts);
             setError("");
@@ -54,7 +64,9 @@ export default function useMonitorList(fetcher, token, params, enabled = true) {
 
     useEffect(() => {
         if (!token || !enabled) return undefined;
-        load(0, false);
+        const quiet = loadedKey.current === paramsKey && itemsRef.current.length > 0;
+        loadedKey.current = paramsKey;
+        load(0, false, quiet);
         return () => ctl.current?.abort();
     }, [load, token, enabled]);
 
@@ -70,5 +82,6 @@ export default function useMonitorList(fetcher, token, params, enabled = true) {
     const loadMore = useCallback(() => { if (!loadingMore && hasMore) load(itemsRef.current.length, true); }, [load, loadingMore, hasMore]);
     const reload = useCallback(() => load(0, false), [load]);
 
-    return { items, total, counts, heatCounts, hasMore, loading, loadingMore, error, loadMore, reload };
+    const getState = useCallback(() => stateRef.current, []);
+    return { items, total, counts, heatCounts, hasMore, loading, loadingMore, error, loadMore, reload, getState };
 }

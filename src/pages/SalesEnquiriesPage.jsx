@@ -6,7 +6,8 @@
 //        per-row tagging, and multi-select "Add to list". Only the OWNER of an enquiry can tag it;
 //        threads shared with me show their lists read only.
 // Opens instantly from cache and refreshes quietly; hovering/touching a row warms up its thread.
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { saveSnap, takeSnap, restoreScroll } from "../utils/listSnapshot.js";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { Plus, Search, X, Receipt, Inbox, Loader2, Trophy, XCircle, Users, Bell, PhoneCall, MapPin, Tag, ListChecks, Check } from "lucide-react";
 import { dateTime, listTime, qty } from "../components/sales/salesThreadFmt.js";
@@ -17,6 +18,7 @@ import useRfqLive from "../hooks/useRfqLive.js";
 import useSalesLists, { nextTags, countDeltas } from "../hooks/useSalesLists.js";
 import { fetchThreadList, fetchThreadCities, setThreadHeat } from "../utils/salesExtrasApi.js";
 import { applyLists } from "../utils/salesListsApi.js";
+import useListScrollRestore, { saveListScroll, peekListScroll } from "../hooks/useListScrollRestore.js";
 import { cacheGet, cacheSet, nsOf, prefetchThread } from "../utils/salesThreadCache.js";
 import { HEATS, HEAT_BY, EMPTY_HEAT, matchHeat } from "../components/sales/salesHeat.jsx";
 import SalesNewEnquirySheet from "../components/sales/SalesNewEnquirySheet.jsx";
@@ -33,6 +35,7 @@ import "../components/sales/sales-lists.css";
 
 const PAGE = 15;
 const MAX_PAGE = 100; // server cap
+const LIST_ID = "sales-enquiries";
 const mergeUnique = (prev, inc) => { const s = new Set(prev.map((i) => i.id)); return [...prev, ...inc.filter((i) => !s.has(i.id))]; };
 const TABS = [["all", "All"], ["unread", "Unread"], ["open", "Open"], ["reminder", "Reminders"], ["cold", "Cold calls"], ["won", "Won"], ["lost", "Lost"]];
 const EMPTY_COUNTS = { all: 0, unread: 0, open: 0, reminder: 0, cold: 0, won: 0, lost: 0 };
@@ -149,21 +152,26 @@ export default function SalesEnquiriesPage() {
     const { socket } = useSocket() || {};
     const nav = useNavigate();
     const [sp, setSp] = useSearchParams();
+    const snapId = `${nsOf(token)}|sales-enquiries`;
+    const snapRef = useRef(undefined);
+    if (snapRef.current === undefined) snapRef.current = takeSnap(snapId);
+    const snap = snapRef.current;
+    const sd = snap?.d;
 
-    const [qInput, setQInput] = useState("");
-    const [q, setQ] = useState("");
-    const [filter, setFilter] = useState("all");
-    const [heat, setHeat] = useState("");            // "" | hot | warm | cold | dead | none
-    const [cities, setCities] = useState([]);        // selected city names ("__none" = no city)
-    const [listF, setListF] = useState([]);          // selected list ids (any of)
-    const [cityOpts, setCityOpts] = useState({ list: [], none: 0 });
-    const [items, setItems] = useState([]);
-    const [total, setTotal] = useState(0);
-    const [counts, setCounts] = useState(EMPTY_COUNTS);
-    const [heatCounts, setHeatCounts] = useState(EMPTY_HEAT);
-    const [unreadMsgs, setUnreadMsgs] = useState(0);
-    const [hasMore, setHasMore] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [qInput, setQInput] = useState(sd?.qInput ?? "");
+    const [q, setQ] = useState((sd?.qInput ?? "").trim());
+    const [filter, setFilter] = useState(sd?.filter ?? "all");
+    const [heat, setHeat] = useState(sd?.heat ?? "");
+    const [cities, setCities] = useState(sd?.cities ?? []);
+    const [listF, setListF] = useState(sd?.listF ?? []);
+    const [cityOpts, setCityOpts] = useState(sd?.cityOpts ?? { list: [], none: 0 });
+    const [items, setItems] = useState(sd?.items ?? []);
+    const [total, setTotal] = useState(sd?.total ?? 0);
+    const [counts, setCounts] = useState(sd?.counts ?? EMPTY_COUNTS);
+    const [heatCounts, setHeatCounts] = useState(sd?.heatCounts ?? EMPTY_HEAT);
+    const [unreadMsgs, setUnreadMsgs] = useState(sd?.unreadMsgs ?? 0);
+    const [hasMore, setHasMore] = useState(!!sd?.hasMore);
+    const [loading, setLoading] = useState(!sd);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
@@ -186,6 +194,7 @@ export default function SalesEnquiriesPage() {
     const pendingTags = useRef(new Map());           // id -> list ids still being saved
     const reloadT = useRef(0);
     const refreshRef = useRef(() => { });
+    const hasMoreRef = useRef(hasMore); hasMoreRef.current = hasMore;
 
     const L = useSalesLists(token, { onRemoteChange: () => refreshRef.current() });
 
@@ -242,14 +251,15 @@ export default function SalesEnquiriesPage() {
             if (my !== seqRef.current) return;
             if (!res.success) { if (!silent) { setError(res.message || "Couldn't load your enquiries."); setHasMore(false); } return; }
             const incoming = fix(res.items || []);
-            const next = append ? mergeUnique(itemsRef.current, incoming) : incoming;
+            const old = itemsRef.current;
+            const keepTail = silent && !append && old.length > incoming.length;
+            const next = append ? mergeUnique(old, incoming) : keepTail ? [...incoming, ...old.slice(incoming.length)] : incoming;
             setItems(next);
-            setTotal(res.total ?? 0); setHasMore(!!res.hasMore);
+            setTotal(res.total ?? 0); setHasMore(keepTail ? hasMoreRef.current : !!res.hasMore);
             if (res.counts) setCounts({ ...EMPTY_COUNTS, ...res.counts });
             if (res.heatCounts) setHeatCounts({ ...EMPTY_HEAT, ...res.heatCounts });
             if (typeof res.unreadMessages === "number") setUnreadMsgs(res.unreadMessages);
             setError("");
-            const old = cacheGet(key);
             cacheSet(key, {
                 items: next, total: res.total ?? 0, hasMore: !!res.hasMore,
                 unreadMessages: res.unreadMessages ?? old?.unreadMessages ?? 0,
@@ -264,7 +274,22 @@ export default function SalesEnquiriesPage() {
     }, [token, q, filter, heat, cityParam, listParam]);
 
     const loadRef = useRef(load); loadRef.current = load;
-    useEffect(() => { if (!token) return undefined; load(0, false); return () => abortRef.current?.abort(); }, [load, token]);
+    const loadedKey = useRef(sd ? `${q}|${filter}|${heat}|${cityParam}|${listParam}` : null);
+    useEffect(() => {
+        if (!token) return undefined;
+        const k = `${q}|${filter}|${heat}|${cityParam}|${listParam}`;
+        const quiet = loadedKey.current === k && itemsRef.current.length > 0;
+        loadedKey.current = k;
+        load(0, false, quiet);
+        return () => abortRef.current?.abort();
+    }, [load, token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useLayoutEffect(() => { if (snap?.restore) restoreScroll(snap.y); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const rememberPlace = (e) => {
+        if (selecting || !e.target.closest?.("a.st-row")) return;
+        saveSnap(snapId, "/sales/enquiries", { items, total, counts, heatCounts, unreadMsgs, hasMore, qInput, filter, heat, cities, listF, cityOpts });
+    };
 
     // The cities that exist across my enquiries (for the filter), refreshed quietly together with the list.
     const loadCities = useCallback(async () => {
@@ -295,6 +320,12 @@ export default function SalesEnquiriesPage() {
         { lookahead: 600, disabled: loading || loadingMore || !hasMore },
     );
 
+    useListScrollRestore(LIST_ID, {
+        count: items.length,
+        busy: loading || loadingMore,
+        hasMore,
+        loadMore: () => load(items.length, true),
+    });
     const warm = useCallback((id) => prefetchThread(token, id), [token]);
 
     const settleSoon = useCallback(() => {
@@ -460,7 +491,7 @@ export default function SalesEnquiriesPage() {
             {loading && items.length === 0 ? (
                 <div className="st-list">{[0, 1, 2, 3].map((i) => <div key={i} className="st-sk tall" />)}</div>
             ) : items.length > 0 ? (
-                <ul className={`st-list${loading ? " busy" : ""}`}>
+                <ul className={`st-list${loading && !snap ? " busy" : ""}`} onClickCapture={rememberPlace}>
                     {items.map((t) => (
                         <ThreadRow key={t.id} t={t} onWarm={warm} onHeat={changeHeat} byId={L.byId}
                             selecting={selecting} picked={sel.has(t.id)} onPick={togglePick} onTag={onTagOne} onFilterList={onFilterList} />
