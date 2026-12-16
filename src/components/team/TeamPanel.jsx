@@ -182,8 +182,6 @@ export default function TeamPanel({ token, active, scrollProps }) {
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
     const [view, setView] = useState("members"); // members | activity
-    const [handover, setHandover] = useState(null);   // { id, type, role, count, candidates, message }
-    const [transferTo, setTransferTo] = useState("");
 
     const load = useCallback(async () => {
         const res = await fetchTeam(token);
@@ -227,8 +225,7 @@ export default function TeamPanel({ token, active, scrollProps }) {
 }
 
 /* ---------------------------------- People ---------------------------------- */
-
-function PeopleView({ token, data, isAdmin, reload }) {
+export function PeopleView({ token, data, isAdmin, reload }) {
     const [value, setValue] = useState("");
     const [sending, setSending] = useState(false);
     const [role, setRole] = useState("member");
@@ -237,6 +234,8 @@ function PeopleView({ token, data, isAdmin, reload }) {
     const [copied, setCopied] = useState(false);
     const [pending, setPending] = useState(null); // { id, type: "role" | "remove", role? }
     const [busyId, setBusyId] = useState(null);
+    const [handover, setHandover] = useState(null);   // { id, type, role, count, candidates, message }
+    const [transferTo, setTransferTo] = useState("");
     const inFlight = useRef(false);
 
     const members = data.members;
@@ -572,7 +571,7 @@ const ActivityRow = memo(function ActivityRow({ e, isLast, onOpen }) {
     );
 });
 
-function ActivityLog({ token, members }) {
+export function ActivityLog({ token, members }) {
     const navigate = useNavigate();
     const [memberId, setMemberId] = useState("");
     const [events, setEvents] = useState([]);
