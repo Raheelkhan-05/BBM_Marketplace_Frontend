@@ -53,9 +53,9 @@ function SaveHeader() {
                 <SmartLink
                     to="/"
                     aria-label="BBM home"
-                    style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0, textDecoration: "none", color: "#08222B" }}
+                    style={{ display: "flex", paddingLeft: '7px', alignItems: "center", gap: "8px", minWidth: 0, textDecoration: "none", color: "#08222B" }}
                 >
-                    <span style={{ display: "flex", alignItems: "center", flexShrink: 0, background: "#FFFFFF", padding: "4px 0px" }}>
+                    <span style={{ display: "flex", alignItems: "center", flexShrink: 0, background: "#FFFFFF", padding: "4px 0px", }}>
                         <img src="/Logo.png" alt="BBM" style={{ display: "block", height: "28px", width: "auto", objectFit: "contain" }} />
                     </span>
                     <span
@@ -69,7 +69,6 @@ function SaveHeader() {
                 </SmartLink>
 
                 <div className="svl-actions">
-                    <HomeCartButton />
                     <ProfileMenu info={info} onSignOut={signOut} />
                 </div>
             </div>
