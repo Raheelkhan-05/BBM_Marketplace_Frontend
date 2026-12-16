@@ -1,8 +1,8 @@
 // src/components/save/SaveLayout.jsx
-// Shell for the buyer area: /save (dashboard), /save/orders, /save/orders/:id, /save/cart.
-// Header (logo, cart) + sticky section tabs stay mounted; only the <Outlet /> content changes.
-// Visitors who are not logged in only get the public brochure at /save (rendered by SaveEntry, without the shell);
-// any deeper /save/... URL sends them back to /save.
+// Shell for the buyer area: /buy (home feed), /buy/orders, /buy/orders/:id, /buy/cart ...
+// Header (logo, cart, profile) + sticky section tabs stay mounted; only the <Outlet /> content changes.
+// Visitors who are not logged in only get the public brochure at /buy (rendered without the shell);
+// any deeper /buy/... URL sends them back to /buy.
 //
 // Styling: save.css defines the `.sv` wrapper and ALL the variables the `sh-` pages use (--s, --line, --f ...),
 // and also the `.hd` / `.wrap` header styles used below. It MUST be loaded here, because this layout replaces the
@@ -15,11 +15,11 @@ import { track } from "../../lib/analytics.js";
 import SaveTabs from "./SaveTabs.jsx";
 import { goTo } from "../grow/scrollTo.js";
 import { MENU_ROUTES } from "../menuItems.js";
-import Header from "../Header.jsx";
 import { BuyerAddressProvider } from "../../context/BuyerAddressContext.jsx";
 import { OrderResumeProvider } from "../../context/OrderResumeContext.jsx";
 import GlobalBuyNowLauncher from "../GlobalBuyNowLauncher.jsx";
-import useSaveBadges from "./useSaveBadges.js";
+import HomeCartButton from "../home/HomeCartButton.jsx";
+import { ProfileMenu, accountInfo } from "../HeaderAccount.jsx";
 import PublicFooter from "../PublicFooter.jsx";
 import "./save.css";
 import "./save-home.css";
@@ -41,8 +41,12 @@ function Skeleton() {
     );
 }
 
-// Same header for buyers and visitors. SaveTabs (logged-in only) finds it as its sibling.
+// Header for buyers: logo on the left, cart + profile on the right (same two controls as the Home Header).
+// SaveTabs (logged-in only) finds this header as its sibling.
 function SaveHeader() {
+    const { profile, user, signOut } = useAuth();
+    const info = accountInfo(profile, user);
+
     return (
         <header className="hd">
             <div className="wrap">
@@ -63,6 +67,11 @@ function SaveHeader() {
                         BBM
                     </span>
                 </SmartLink>
+
+                <div className="svl-actions">
+                    <HomeCartButton />
+                    <ProfileMenu info={info} onSignOut={signOut} />
+                </div>
             </div>
         </header>
     );
@@ -79,7 +88,7 @@ const PUBLIC_NAV = [
     ["Repeat", "save-repeat"],
 ];
 
-// Header for logged-out visitors on the /save brochure: logo + section nav + CTA (same layout as GROW details).
+// Header for logged-out visitors on the /buy brochure: logo + section nav + CTA (same layout as GROW details).
 function SavePublicHeader() {
     return (
         <header className="hd hd-pub">
@@ -116,7 +125,6 @@ function SavePublicHeader() {
 }
 
 // Everything that needs the shell lives here so hooks are only mounted for logged-in buyers.
-// /buy (the Home feed) uses the global Header (search, categories, GST, Deliver-to); every other tab keeps the slim SaveHeader.
 function Shell() {
     const { pathname } = useLocation();
     const isPinned = pathname.replace(/\/+$/, "") === "/buy";

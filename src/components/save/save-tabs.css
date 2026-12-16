@@ -1,50 +1,383 @@
-/* src/components/save/save-tabs.css
-   Only what is specific to the Save shell. The tab navigation itself is styled by grow-modules.css (gk / gn-*),
-   and the header (.hd / .wrap), variables and page styles come from save.css and save-home.css. */
+/* Buyer shell: original white header, then an ink tab band. The open tab is a white folder joined to the page.
+   Colours come from the .sv variables in save.css. */
 
-/* cart button in the header */
-.sv .svl-cart {
-    position: relative;
+.sv .svl-actions {
+    display: flex;
+    align-items: center;
     flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 1px solid var(--line);
-    background: var(--s);
-    color: var(--ink);
-    display: grid;
-    place-items: center;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background .2s, transform .15s;
+    gap: 8px;
 }
 
-.sv .svl-cart:hover {
-    background: var(--s2);
+.sv.svl {
+    background: #fff;
 }
 
-.sv .svl-cart:active {
-    transform: scale(.94);
+/* removes the orange and blue corner tints from save.css */
+.sv.svl .hd {
+    z-index: 40;
 }
 
-.sv .svl-cart .bdg {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: #C0341D;
-    color: #fff;
-    border: 2px solid var(--bg);
-    font: 900 .7rem/1 var(--f);
-    font-variant-numeric: tabular-nums;
-}
-
-/* "Open RFQs" tile calls scrollIntoView: keep the list header clear of the header + compact bar. */
 .sv.svl .sh-sec {
-    scroll-margin-top: 130px;
+    scroll-margin-top: 60px;
+}
+
+.svt {
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 76px;
+    pointer-events: none;
+    font-family: var(--f);
+}
+
+.svt-panel {
+    pointer-events: auto;
+    background: var(--ink);
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+.svt-row {
+    display: flex;
+    align-items: flex-end;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 0 8px;
+}
+
+.svt-rail {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    height: 76px;
+    transition: height .4s var(--ease);
+}
+
+.svt[data-c="true"] .svt-rail {
+    height: 48px;
+}
+
+.svt-price {
+    --ai: var(--ink);
+}
+
+.svt-orders {
+    --ai: var(--gt);
+}
+
+.svt-cart {
+    --ai: var(--ot);
+}
+
+.svt-transport {
+    --ai: var(--tt);
+}
+
+.svt-credit {
+    --ai: var(--bt);
+}
+
+.svt-tab {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding-top: 6px;
+    color: #fff;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color .25s .1s;
+}
+
+.svt-tab[aria-current] {
+    color: var(--ink);
+}
+
+.svt .svt-tab:focus-visible {
+    outline: 2px solid var(--bl);
+    outline-offset: -5px;
+    border-radius: 12px;
+}
+
+.svt-ico {
+    display: grid;
+    place-items: center;
+    height: 26px;
+    margin-bottom: 6px;
+    transition: height .4s var(--ease), margin .4s var(--ease), opacity .2s, color .25s;
+}
+
+.svt-ico svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 1.8;
+    transition: transform .2s;
+}
+
+.svt-tab[aria-current] .svt-ico {
+    color: var(--ai);
+}
+
+.svt-tab[aria-current] svg {
+    stroke-width: 2.2;
+}
+
+.svt-tab:active svg {
+    transform: scale(.86);
+}
+
+.svt[data-c="true"] .svt-ico {
+    height: 0;
+    margin: 0;
+    opacity: 0;
+}
+
+.svt-lb {
+    white-space: nowrap;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.svt-tab[aria-current] .svt-lb {
+    font-weight: 800;
+}
+
+/* count: rides the icon's corner, then moves beside the label in the slim bar */
+.svt-lb sup {
+    position: absolute;
+    top: 9px;
+    left: calc(50% + 6px);
+    min-width: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--or);
+    color: #fff;
+    font: 800 10px/17px var(--f);
+    text-align: center;
+    animation: svt-pop .5s var(--ease);
+}
+
+.svt[data-c="true"] .svt-lb sup {
+    position: static;
+    display: inline-block;
+    margin-left: 4px;
+    vertical-align: 1px;
+}
+
+/* the folder: its leading edge moves first, and two curves join it to the page */
+.svt-line {
+    --cell: calc(100% / var(--n));
+    position: absolute;
+    z-index: -1;
+    top: 7px;
+    bottom: -1px;
+    left: calc(var(--pos) * var(--cell) + 2px);
+    right: calc((var(--n) - 1 - var(--pos)) * var(--cell) + 2px);
+    border-radius: 16px 16px 0 0;
+    background: #fff;
+    opacity: 0;
+    transform: translateY(100%);
+    transition: left .5s var(--ease) .08s, right .32s var(--ease), transform .35s var(--ease), opacity .2s;
+}
+
+.svt-line::before,
+.svt-line::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: 12px;
+    height: 12px;
+}
+
+.svt-line::before {
+    right: 100%;
+    background: radial-gradient(circle at 0 0, transparent 11.5px, #fff 12px);
+}
+
+.svt-line::after {
+    left: 100%;
+    background: radial-gradient(circle at 100% 0, transparent 11.5px, #fff 12px);
+}
+
+.svt-rail[data-back="true"] .svt-line {
+    transition: left .32s var(--ease), right .5s var(--ease) .08s, transform .35s var(--ease), opacity .2s;
+}
+
+.svt-rail[data-open="true"] .svt-line {
+    opacity: 1;
+    transform: none;
+}
+
+.svt-tab[aria-current] svg {
+    animation: svt-flip .6s var(--ease);
+}
+
+.svt-tab.svt-cart[aria-current] svg {
+    animation-name: svt-shake;
+}
+
+.svt-tab.svt-transport[aria-current] svg {
+    animation-name: svt-drive;
+}
+
+.svt-tab.svt-credit[aria-current] svg {
+    animation-name: svt-hop;
+}
+
+
+/* five tabs: keep the slim bar readable on narrow phones */
+.svt[data-c="true"] .svt-lb {
+    font-size: 11.5px;
+}
+
+@keyframes svt-pop {
+    from {
+        transform: scale(.3);
+    }
+}
+
+@keyframes svt-flip {
+    from {
+        transform: rotateY(180deg);
+    }
+}
+
+@keyframes svt-shake {
+    25% {
+        transform: rotate(-14deg);
+    }
+
+    60% {
+        transform: rotate(10deg);
+    }
+}
+
+@keyframes svt-drive {
+    from {
+        transform: translateX(-12px);
+        opacity: 0;
+    }
+}
+
+@keyframes svt-hop {
+    40% {
+        transform: translateY(-5px);
+    }
+
+    75% {
+        transform: translateY(1px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .svt *,
+    .svt *::before,
+    .svt *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ---------- finish: clearer hierarchy, lighter counts, curves clear of the screen edge ---------- */
+.svt {
+    height: 80px;
+}
+
+.svt-rail {
+    height: 80px;
+}
+
+.svt-row {
+    padding: 0 12px;
+}
+
+.svt-line {
+    top: 8px;
+}
+
+.svt-tab {
+    color: color-mix(in srgb, #fff 78%, var(--ink));
+}
+
+.svt-tab[aria-current] {
+    color: var(--ink);
+}
+
+.svt-ico svg {
+    width: 23px;
+    height: 23px;
+    stroke-width: 1.6;
+}
+
+.svt-tab[aria-current] svg {
+    stroke-width: 2;
+    fill: color-mix(in srgb, var(--ai) 14%, #fff);
+}
+
+.svt-lb {
+    font-size: 12px;
+}
+
+.svt-lb sup {
+    top: 12px;
+    left: calc(50% + 7px);
+    min-width: 15px;
+    padding: 0 3px;
+    font-size: 9.5px;
+    line-height: 15px;
+    box-shadow: 0 0 0 2px var(--ink);
+}
+
+.svt-tab[aria-current] .svt-lb sup {
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.svt[data-c="true"] .svt-lb {
+    font-size: 14px;
+}
+
+.svt[data-c="true"] .svt-rail {
+    height: 48px;
+}
+
+/* slim bar: the count sits against its own tab's name */
+.svt[data-c="true"] .svt-lb sup {
+    position: static;
+    display: inline-block;
+    margin: 0 0 0 3px;
+    min-width: 14px;
+    line-height: 14px;
+    font-size: 9px;
+    vertical-align: 1px;
+    box-shadow: none;
+}
+
+/* Get price: #FFD60A icon */
+.svt-price .svt-ico {
+    color: #FFD60A;
+}
+
+.svt-tab.svt-price[aria-current] .svt-ico {
+    color: var(--ink);
+}
+
+.svt-tab.svt-price[aria-current] svg {
+    fill: #FFD60A;
+}
+
+/* slim bar: the open tab's text takes its icon colour */
+.svt[data-c="true"] .svt-tab[aria-current] .svt-lb {
+    color: var(--ai);
+}
+
+.svt[data-c="true"] .svt-price {
+    --ai: var(--yt, #8A6500);
 }
