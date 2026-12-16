@@ -26,7 +26,8 @@ export const fetchTeam = (token) => call("", { token });
 export const createTeamInvite = (token, value, role = "member") => call("/invites", { token, method: "POST", body: { value, role } });
 export const resendTeamInvite = (token, id) => call(`/invites/${id}/resend`, { token, method: "POST" });
 export const revokeTeamInvite = (token, id) => call(`/invites/${id}`, { token, method: "DELETE" });
-export const removeTeamMember = (token, userId) => call(`/members/${userId}`, { token, method: "DELETE" });
+export const removeTeamMember = (token, userId, transferTo) =>
+    call(`/members/${userId}${transferTo ? `?transferTo=${encodeURIComponent(transferTo)}` : ""}`, { token, method: "DELETE" });
 export const fetchTeamActivity = (token, { memberId, before, after, limit = 30 } = {}) => {
     const p = new URLSearchParams({ limit: String(limit) });
     if (memberId) p.set("memberId", memberId);
@@ -43,5 +44,5 @@ export const requestInviteOtp = (inviteToken, extraValue) =>
 export const acceptTeamInvite = (inviteToken, { otp, name, extraValue, extraOtp }) =>
     call(`/join/${inviteToken}/accept`, { method: "POST", body: { otp, name, extraValue, extraOtp } });
 
-export const setTeamMemberRole = (token, userId, role) =>
-    call(`/members/${userId}/role`, { token, method: "PATCH", body: { role } });
+export const setTeamMemberRole = (token, userId, role, transferTo) =>
+    call(`/members/${userId}/role`, { token, method: "PATCH", body: { role, ...(transferTo ? { transferTo } : {}) } });
