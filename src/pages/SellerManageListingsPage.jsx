@@ -1112,7 +1112,7 @@ export default function SellerManageListingsPage() {
     const [editingSection, setEditingSection] = useState(null);
     const [query, setQuery] = useState("");
     const [needsRestockOnly, setNeedsRestockOnly] = useState(false);
-    const [includeGst, setIncludeGst] = useState(true);
+    const [includeGst, setIncludeGst] = useState(false);
     const [togglingId, setTogglingId] = useState(null);
     const [savingPriceId, setSavingPriceId] = useState(null);
     const [lightboxImage, setLightboxImage] = useState(null);

@@ -22,7 +22,7 @@ export function HomeFiltersProvider({ children }) {
     const [query, setQuery] = useState("");
     const [activeCategory, setCategoryState] = useState(null);
     const [activeSubcategory, setSubcategoryState] = useState(null);
-    const [includeGst, setIncludeGst] = useState(true);
+    const [includeGst, setIncludeGst] = useState(false);
     const [shopName, setShopName] = useState(null);
     const [viewScope, setViewScopeState] = useState(NO_VIEW_SCOPE);
     // HomePage registers itself while mounted, so the header knows whether results are visible.

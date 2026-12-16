@@ -232,7 +232,7 @@ export default function GrowProductsPage() {
     const [query, setQuery] = useState("");
     const [pf, setPf] = useState(() => (new URLSearchParams(location.search).get("filter") === "expired" ? "exp" : "all"));
     const [fl, setFl] = useState({ cat: "", sub: "", gp: "" });   // category / sub-category / generic product
-    const [includeGst, setIncludeGst] = useState(true);
+    const [includeGst, setIncludeGst] = useState(false);
     const [togglingId, setTogglingId] = useState(null);
     const [savingPriceId, setSavingPriceId] = useState(null);
     const [refreshingId, setRefreshingId] = useState(null);
