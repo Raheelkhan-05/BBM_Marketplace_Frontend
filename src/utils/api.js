@@ -1036,6 +1036,7 @@ export async function fetchMyOrders(token, status, orderType) {
   const res = await fetch(`${API_BASE}/orders?${params}`, { headers: { Authorization: `Bearer ${token}` } });
   return res.json();
 }
+
 export async function cancelMyOrder(token, id, reason) {
   const res = await fetch(`${API_BASE}/orders/${id}/cancel`, {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ reason }),
