@@ -1,6 +1,8 @@
 // src/components/team/TeamAccess.jsx: People + Roles & access, with ONE role picker everywhere.
+// Also owns the enquiry handover: when removing a salesperson (or changing their role) would orphan
+// their enquiries, the server answers TRANSFER_REQUIRED and the admin picks a new owner here.
 import { useCallback, useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, ShieldCheck } from "lucide-react";
 import * as api from "../../utils/api.js";
 import { createTeamInvite, resendTeamInvite, revokeTeamInvite, setTeamMemberRole, removeTeamMember } from "../../utils/teamApi.js";
 import { PERMISSIONS } from "../../access/access.js";
@@ -15,6 +17,7 @@ const CARD = "rounded-2xl border border-black/10 bg-white p-4";
 const INPUT = "h-11 min-w-0 rounded-xl border border-black/15 bg-white px-3 text-[15px] font-semibold";
 const BTN = "h-10 rounded-xl px-4 text-[14px] font-bold disabled:opacity-50";
 const MAIN = `${BTN} bg-[#0B7285] text-white`;
+const DANGER = `${BTN} bg-[#d2462b] text-white`;
 
 export default function PeopleView({ token, data, isAdmin, reload }) {
     const [tab, setTab] = useState("people");
@@ -26,6 +29,8 @@ export default function PeopleView({ token, data, isAdmin, reload }) {
     const [msg, setMsg] = useState("");
     const [link, setLink] = useState("");
     const [busy, setBusy] = useState(false);
+    const [handover, setHandover] = useState(null); // { id, type: "remove" | "role", key, count, candidates, message }
+    const [transferTo, setTransferTo] = useState("");
 
     const call = useCallback(async (path, method = "GET", body) => {
         try {
@@ -44,7 +49,9 @@ export default function PeopleView({ token, data, isAdmin, reload }) {
         setBusy(true); setMsg(""); setLink("");
         const r = await fn();
         setBusy(false); setAsk(null);
-        if (!r.success) setMsg(r.message || "Something went wrong.");
+        // TRANSFER_REQUIRED is not an error: it opens the handover panel instead.
+        if (!r.success && r.code !== "TRANSFER_REQUIRED") setMsg(r.message || "Something went wrong.");
+        if (r.success) { setHandover(null); setTransferTo(""); }
         await Promise.all([load(), reload()]);
         return r;
     };
@@ -57,6 +64,12 @@ export default function PeopleView({ token, data, isAdmin, reload }) {
         {info.roles.length > 0 && <optgroup label="Custom roles">{info.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>}
     </>);
 
+    const openHandover = (m, r, type, key) => {
+        setAsk(null); setTransferTo("");
+        setHandover({ id: m.userId, type, key, count: r.count, candidates: r.candidates || [], message: r.message });
+    };
+    const closeHandover = () => { setHandover(null); setTransferTo(""); };
+
     const invite = async (e) => {
         e.preventDefault();
         const custom = roleOf(pick);
@@ -66,21 +79,43 @@ export default function PeopleView({ token, data, isAdmin, reload }) {
         if (r.success) { setValue(""); if (!r.delivered) setLink(r.link); }
     };
 
-    const change = (m, key) => setAsk({
-        text: `Change ${m.name || "this person"} to ${nameOf(key)}?${m.role === "salesperson" ? " Their assigned customers will be unassigned." : ""}`,
-        run: () => act(async () => {
-            const custom = roleOf(key);
-            const base = custom ? "member" : key;
-            if (base !== m.role) { const r = await setTeamMemberRole(token, m.userId, base); if (!r.success) return r; }
-            return base === "member" ? call("/roles/assign", "PUT", { userId: m.userId, roleId: custom?.id || null }) : { success: true };
-        }),
+    // Role change: built-in role first (may need a handover when leaving "salesperson"), then the custom role assignment.
+    const runRole = (m, key, to) => act(async () => {
+        const custom = roleOf(key);
+        const base = custom ? "member" : key;
+        if (base !== m.role) {
+            const r = await setTeamMemberRole(token, m.userId, base, to);
+            if (r.code === "TRANSFER_REQUIRED") { openHandover(m, r, "role", key); return r; }
+            if (!r.success) return r;
+        }
+        return base === "member" ? call("/roles/assign", "PUT", { userId: m.userId, roleId: custom?.id || null }) : { success: true };
     });
+    const change = (m, key) => {
+        closeHandover();
+        setAsk({ text: `Change ${m.name || "this person"} to ${nameOf(key)}?`, run: () => runRole(m, key) });
+    };
+
+    const runRemove = (m, to) => act(async () => {
+        const r = await removeTeamMember(token, m.userId, to);
+        if (r.code === "TRANSFER_REQUIRED") openHandover(m, r, "remove");
+        return r;
+    });
+    const remove = (m) => {
+        closeHandover();
+        setAsk({ text: `Remove ${m.name || "this person"} from the team?`, run: () => runRemove(m) });
+    };
 
     const toggle = (k) => setEdit((e) => ({ ...e, permissions: e.permissions.includes(k) ? e.permissions.filter((x) => x !== k) : [...e.permissions, k] }));
     const pages = (list) => PERMISSIONS.filter((p) => list.includes(p.key)).map((p) => `${p.area === "buy" ? "Buy" : "Sell"}: ${p.label}`).join(", ");
 
     return (
         <div className="space-y-4 pt-1 text-[15px]">
+            {!isAdmin && data.sellerEnabled && (
+                <div className="flex gap-2.5 rounded-2xl bg-[rgba(34,160,107,.12)] p-3 text-[13.5px] font-semibold leading-snug text-[#12794A]">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>Your team is now set up as a seller. You can list products, answer enquiries and manage orders from the Sell button.</span>
+                </div>
+            )}
             {isAdmin && (
                 <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/5 p-1">
                     {[["people", "People"], ["roles", "Roles & access"]].map(([k, t]) => (
@@ -131,7 +166,39 @@ export default function PeopleView({ token, data, isAdmin, reload }) {
                             ? <select className={INPUT} aria-label={`Role of ${m.name}`} value={keyOf(m)} disabled={busy} onChange={(e) => change(m, e.target.value)}>{options(true)}</select>
                             : <span className="rounded-full bg-black/5 px-3 py-1 text-[13px] font-bold">{m.isOwner ? "Owner" : nameOf(keyOf(m))}</span>}
                         {isAdmin && !m.isOwner && (data.canManageRoles || m.role !== "admin") && (
-                            <button type="button" className={`${BTN} text-red-600`} onClick={() => setAsk({ text: `Remove ${m.name || "this person"} from the team?`, run: () => act(() => removeTeamMember(token, m.userId)) })}>Remove</button>
+                            <button type="button" className={`${BTN} text-red-600`} disabled={busy} onClick={() => remove(m)}>Remove</button>
+                        )}
+
+                        {handover?.id === m.userId && (
+                            <div className="w-full basis-full space-y-2 border-t border-black/10 pt-3">
+                                <p className="text-[13.5px] font-semibold leading-snug">{handover.message}</p>
+                                {handover.candidates.length > 0 && (
+                                    <>
+                                        <select
+                                            className={`${INPUT} w-full`} aria-label="New owner" value={transferTo}
+                                            onChange={(e) => setTransferTo(e.target.value)} disabled={busy}
+                                        >
+                                            <option value="">Choose a salesperson</option>
+                                            {handover.candidates.map((c) => <option key={c.userId} value={c.userId}>{c.name}</option>)}
+                                        </select>
+                                        <p className="text-[13px] text-gray-600">
+                                            All notes, files and quotations stay in each enquiry. The new owner continues from there.
+                                        </p>
+                                    </>
+                                )}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {handover.candidates.length > 0 && (
+                                        <button
+                                            type="button" disabled={!transferTo || busy}
+                                            className={handover.type === "remove" ? DANGER : MAIN}
+                                            onClick={() => (handover.type === "remove" ? runRemove(m, transferTo) : runRole(m, handover.key, transferTo))}
+                                        >
+                                            {busy ? "Saving…" : handover.type === "remove" ? "Move enquiries and remove" : "Move enquiries and change role"}
+                                        </button>
+                                    )}
+                                    <button type="button" className={BTN} disabled={busy} onClick={closeHandover}>Cancel</button>
+                                </div>
+                            </div>
                         )}
                     </div>
                 ))}
