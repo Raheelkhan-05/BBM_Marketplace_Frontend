@@ -4,8 +4,9 @@
 //   Realtime: credit:changed + orders_changed (socket) -> silent refetch; also on reconnect / tab focus.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Send, User, UsersRound, Trash2, UserPlus, Upload as UploadIcon, Check, Clock, TrendingUp, Tag, ChevronDown, X } from "lucide-react";
+import { Send, User, UsersRound, Trash2, StickyNote, UserPlus, Upload as UploadIcon, Check, Clock, TrendingUp, Tag, ChevronDown, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import CustomerNotesSheet from "../components/sales/CustomerNotesSheet.jsx";
 import { useSocket } from "../context/SocketContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import CustomerAddModal from "../components/growSeller/CustomerAddModal.jsx";
@@ -168,6 +169,7 @@ function CustomerCard({ c, hl, busy, on, canAssign }) {
                     {(c.userId || c.gstin) && (
                         <button type="button" className="bt sm" onClick={() => on.pricing(c)}><Tag size={15} />Custom pricing</button>
                     )}
+                    <button type="button" className="bt sm" onClick={() => on.notes(c)}><StickyNote size={15} />Notes{c.notesCount > 0 ? ` · ${c.notesCount}` : ""}</button>
                     {!active && (<>
                         <button type="button" className="bt go sm" onClick={() => on.invite(c)}><Send size={15} />{c.invitedAt ? "Invite again" : "Invite"}</button>
                         <button type="button" className="bt sm" onClick={() => on.remove(c)} aria-label={`Remove ${c.name}`}><Trash2 size={15} />Remove</button>
@@ -204,7 +206,7 @@ export default function GrowCustomersPage() {
     const [assignee, setAssignee] = useState("all");
     const [salespeople, setSalespeople] = useState([]);
     const [assignFor, setAssignFor] = useState(null);
-
+    const [notesFor, setNotesFor] = useState(null);
 
     const abortRef = useRef(null);
     const seqRef = useRef(0);
@@ -364,6 +366,7 @@ export default function GrowCustomersPage() {
         declineIncrease: (c) => runCredit(c, () => declineLimitIncrease(token, c.credit.id), "Higher-limit request declined."),
         toggle: (c, enabled) => runCredit(c, () => setCreditEnabled(token, c.userId, enabled), enabled ? "Credit turned on." : "Credit turned off."),
         pricing: (c) => setPricingFor(c),
+        notes: (c) => setNotesFor(c),
         invite, remove,
     };
 
@@ -507,6 +510,8 @@ export default function GrowCustomersPage() {
                 buyerLabel={toTitleCase(pricingFor?.name || "") || "this customer"}
                 onClose={() => setPricingFor(null)}
             />
+            {notesFor && <CustomerNotesSheet scope="seller" token={token} customer={notesFor} say={say} onClose={() => setNotesFor(null)}
+                onCount={(id, n) => setItems((p) => p.map((x) => (x.id === id && x.notesCount !== n ? { ...x, notesCount: n } : x)))} />}
             <AssignSalespersonSheet
                 customer={assignFor} salespeople={salespeople} busy={!!(assignFor && busy[assignFor.id])}
                 onClose={() => setAssignFor(null)} onPick={(sid) => doAssign(assignFor, sid)}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { UserPlus, MapPin, Receipt, Search, X, Plus, Loader2 } from "lucide-react";
+import { UserPlus, MapPin, Receipt, StickyNote, ChevronRight, Search, X, Plus, Loader2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import useSalesRealtime from "../hooks/useSalesRealtime.js";
@@ -9,6 +9,7 @@ import { toTitleCase } from "../components/growSeller/sellerHelpers.js";
 import SalesAddCustomerSheet from "../components/sales/SalesAddCustomerSheet.jsx";
 import SalesNewEnquirySheet from "../components/sales/SalesNewEnquirySheet.jsx";
 import SalesEnquiryHistory from "../components/sales/SalesEnquiryHistory.jsx";
+import CustomerNotesSheet from "../components/sales/CustomerNotesSheet.jsx";
 import { ContactManager } from "../components/sales/ContactFields.jsx";
 import "../components/sales/sales-city.css";
 
@@ -70,7 +71,7 @@ function CityLine({ c, token, say, onCity }) {
     );
 }
 
-function Card({ c, token, say, onContacts, onEnquire, onCity }) {
+function Card({ c, token, say, onContacts, onEnquire, onCity, onNotes }) {
     const active = c.status === "active";
     return (
         <article className="gk-card gs-card">
@@ -86,6 +87,15 @@ function Card({ c, token, say, onContacts, onEnquire, onCity }) {
             <div style={{ marginTop: 12 }}>
                 <ContactManager token={token} customer={c} onContacts={onContacts} say={say} />
             </div>
+            <button type="button" className="cn-open" onClick={() => onNotes(c)}>
+                <span className="ci"><StickyNote size={17} /></span>
+                <span className="ct">
+                    <b>Notes &amp; files</b>
+                    <small>{c.notesCount > 0 && c.lastNoteAt ? `Last note ${day(c.lastNoteAt)}` : "Add the first note about this customer"}</small>
+                </span>
+                {c.notesCount > 0 && <em>{c.notesCount}</em>}
+                <ChevronRight size={16} className="ch" />
+            </button>
             {/* collapsed; the list loads when opened and is reloaded when the number of enquiries changes */}
             {c.enquiriesCount > 0 && (
                 <SalesEnquiryHistory key={`${c.id}:${c.enquiriesCount}`} token={token} gstin={c.gstin || ""} name={c.name || ""} count={c.enquiriesCount} lazy />
@@ -117,6 +127,7 @@ export default function SalesCustomersPage() {
     const [notReady, setNotReady] = useState(false);
     const [adding, setAdding] = useState(false);
     const [enquiryFor, setEnquiryFor] = useState(null);   // the customer a new enquiry is being started for
+    const [notesFor, setNotesFor] = useState(null);
 
     const abortRef = useRef(null);
     const seqRef = useRef(0);
@@ -169,6 +180,10 @@ export default function SalesCustomersPage() {
         setItems((prev) => prev.map((c) => (c.id === id ? { ...c, city, cityFromGst: false } : c)));
     }, []);
 
+    const onNotesCount = useCallback((id, n) => {
+        setItems((prev) => prev.map((c) => (c.id === id && c.notesCount !== n ? { ...c, notesCount: n } : c)));
+    }, []);
+
     const chips = [["all", "All", counts.all], ["active", "On BBM", counts.active], ["invited", "Not on BBM yet", counts.invited]];
 
     return (
@@ -196,7 +211,7 @@ export default function SalesCustomersPage() {
                 <div className="gs-list">{[0, 1, 2].map((i) => <div key={i} className="gk-skel" style={{ height: 150 }} />)}</div>
             ) : (
                 <div className="gs-list">
-                    {items.map((c) => <Card key={c.id} c={c} token={token} say={say} onContacts={onContacts} onEnquire={setEnquiryFor} onCity={onCity} />)}
+                    {items.map((c) => <Card key={c.id} c={c} token={token} say={say} onContacts={onContacts} onEnquire={setEnquiryFor} onCity={onCity} onNotes={setNotesFor} />)}
                     {!loading && !error && items.length === 0 && (
                         <div className="gk-empty" style={{ gridColumn: "1 / -1" }}>
                             <b>{q ? "No customers match your search" : "No customers yet"}</b>
@@ -218,6 +233,7 @@ export default function SalesCustomersPage() {
                 <SalesNewEnquirySheet token={token} initialCustomer={enquiryFor} onClose={() => setEnquiryFor(null)}
                     onCreated={(t) => { setEnquiryFor(null); say("Enquiry created."); nav(`/sales/enquiries/${t.id}`); }} />
             )}
+            {notesFor && <CustomerNotesSheet scope="sales" token={token} customer={notesFor} say={say} onClose={() => setNotesFor(null)} onCount={onNotesCount} />}
         </div>
     );
 }
