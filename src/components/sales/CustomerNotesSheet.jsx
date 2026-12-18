@@ -456,7 +456,6 @@ export default function CustomerNotesSheet({ scope = "sales", token, customer, s
                 <div className="cn-top" onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE} onTouchCancel={onTE}>
                     <span className="cn-grab" aria-hidden="true" />
                     <div className="cn-head">
-                        <span className="cn-ico" aria-hidden="true">{initial}</span>
                         <div className="cn-title">
                             <h2>{customer.name}</h2>
                             <p>
@@ -467,7 +466,6 @@ export default function CustomerNotesSheet({ scope = "sales", token, customer, s
                         </div>
                         <button type="button" className="cn-x" aria-label="Close" onClick={requestClose}><X size={18} /></button>
                     </div>
-                    <div className="cn-sub">Shared with whoever manages this customer. If it is reassigned, the new person sees everything here.</div>
                 </div>
 
                 <div className="cn-log" ref={logRef} data-lenis-prevent>
