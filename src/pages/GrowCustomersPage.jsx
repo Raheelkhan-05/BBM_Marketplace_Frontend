@@ -170,10 +170,10 @@ function CustomerCard({ c, hl, busy, on, canAssign }) {
                         <button type="button" className="bt sm" onClick={() => on.pricing(c)}><Tag size={15} />Custom pricing</button>
                     )}
                     <button type="button" className="bt sm" onClick={() => on.notes(c)}><StickyNote size={15} />Notes{c.notesCount > 0 ? ` · ${c.notesCount}` : ""}</button>
-                    {!active && (<>
+                    {!active && (
                         <button type="button" className="bt go sm" onClick={() => on.invite(c)}><Send size={15} />{c.invitedAt ? "Invite again" : "Invite"}</button>
-                        <button type="button" className="bt sm" onClick={() => on.remove(c)} aria-label={`Remove ${c.name}`}><Trash2 size={15} />Remove</button>
-                    </>)}
+                    )}
+                    <button type="button" className="bt sm" onClick={() => on.remove(c)} aria-label={`Remove ${c.name}`}><Trash2 size={15} />Remove</button>
                 </div>
             </div>
         </article>
@@ -326,7 +326,9 @@ export default function GrowCustomersPage() {
     };
 
     const remove = async (c) => {
-        if (!window.confirm(`Remove ${c.name} from your customers?`)) return;
+        const n = Number(c.notesCount) || 0;
+        const extra = n > 0 ? `\n\nIts ${n} note${n === 1 ? "" : "s"} and attached files will be deleted too.` : "";
+        if (!window.confirm(`Remove ${c.name} from your customers?${extra}`)) return;
         const res = await removeCustomer(token, c.id);
         if (!res.success) return say(res.message || "Couldn't remove this customer.");
         say("Customer removed.");
