@@ -802,3 +802,139 @@
         animation: none
     }
 }
+
+/* ================= smooth motion ================= */
+.cn-top {
+    flex: none;
+    touch-action: none
+}
+
+.cn-ov {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(8, 32, 40, .5);
+    animation: cn-bg-in .32s ease backwards;
+    transition: background-color .3s ease
+}
+
+.cn-ov.out {
+    background-color: rgba(8, 32, 40, 0);
+    pointer-events: none
+}
+
+.cn-sheet {
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+    backface-visibility: hidden;
+    animation: cn-sheet-in .45s cubic-bezier(.32, .72, 0, 1) backwards;
+    transition: transform .3s cubic-bezier(.4, 0, .2, 1), opacity .3s ease
+}
+
+.cn-ov.out .cn-sheet {
+    animation: none;
+    transform: translate3d(0, 100%, 0)
+}
+
+@media (min-width:720px) {
+    .cn-sheet {
+        animation-name: cn-sheet-in-d;
+        animation-duration: .32s
+    }
+
+    .cn-ov.out .cn-sheet {
+        transform: translate3d(0, 14px, 0) scale(.97);
+        opacity: 0
+    }
+}
+
+.cn-log {
+    animation: cn-fade .3s ease backwards
+}
+
+.cn-empty {
+    animation: cn-rise .45s cubic-bezier(.32, .72, 0, 1) backwards
+}
+
+.cn-row.sending {
+    animation: cn-bubble .26s cubic-bezier(.32, .72, 0, 1)
+}
+
+.cn-foot .cn-send {
+    animation: cn-pop .22s cubic-bezier(.32, .72, 0, 1)
+}
+
+.cn-quick button,
+.cn-btn,
+.cn-x,
+.cn-del,
+.cn-open {
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease, transform .12s ease
+}
+
+.cn-quick button:active,
+.cn-btn:active,
+.cn-x:active {
+    transform: scale(.96)
+}
+
+.cn-foot .st-bar,
+.cn-foot .st-chip {
+    transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease
+}
+
+@keyframes cn-bg-in {
+    from {
+        background-color: rgba(8, 32, 40, 0)
+    }
+}
+
+@keyframes cn-sheet-in {
+    from {
+        transform: translate3d(0, 100%, 0)
+    }
+}
+
+@keyframes cn-sheet-in-d {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 18px, 0) scale(.96)
+    }
+}
+
+@keyframes cn-rise {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0)
+    }
+}
+
+@keyframes cn-bubble {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0) scale(.97)
+    }
+}
+
+@keyframes cn-pop {
+    from {
+        opacity: 0;
+        transform: scale(.6)
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    .cn-ov,
+    .cn-sheet,
+    .cn-log,
+    .cn-empty,
+    .cn-row.sending,
+    .cn-foot .cn-send {
+        animation: none !important
+    }
+
+    .cn-ov,
+    .cn-sheet {
+        transition-duration: .01s !important
+    }
+}

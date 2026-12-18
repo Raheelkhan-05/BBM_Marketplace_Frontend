@@ -213,7 +213,47 @@ export default function CustomerNotesSheet({ scope = "sales", token, customer, s
     const queueRef = useRef(Promise.resolve());
     const voiceRef = useRef(new Map());
 
-    useSheetBehavior(() => { if (!viewerRef.current) onClose(); });
+    // ---- smooth close: play the exit animation, then unmount ----
+    const [closing, setClosing] = useState(false);
+    const ovRef = useRef(null);
+    const sheetRef = useRef(null);
+    const closingRef = useRef(false);
+    const closeTimer = useRef(0);
+    const dragRef = useRef(null);
+    const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
+    const requestClose = useCallback(() => {
+        if (closingRef.current) return;
+        closingRef.current = true;
+        const el = sheetRef.current, ov = ovRef.current;
+        if (el) { el.style.transform = ""; el.style.transition = ""; }
+        if (ov) ov.style.backgroundColor = "";
+        setClosing(true);
+        closeTimer.current = setTimeout(() => onCloseRef.current?.(), 300);
+    }, []);
+    useEffect(() => () => clearTimeout(closeTimer.current), []);
+    useSheetBehavior(() => { if (!viewerRef.current) requestClose(); });
+
+    // swipe the header down (phones) to close; the sheet follows the finger and springs back if released early
+    const onTS = (e) => {
+        if (window.innerWidth >= 720 || closingRef.current) return;
+        dragRef.current = { y: e.touches[0].clientY, t: Date.now(), dy: 0 };
+        if (sheetRef.current) sheetRef.current.style.transition = "none";
+    };
+    const onTM = (e) => {
+        const d = dragRef.current; if (!d) return;
+        d.dy = Math.max(0, e.touches[0].clientY - d.y);
+        if (sheetRef.current) sheetRef.current.style.transform = `translate3d(0,${d.dy}px,0)`;
+        if (ovRef.current) ovRef.current.style.backgroundColor = `rgba(8,32,40,${0.5 * (1 - Math.min(d.dy / 420, 1))})`;
+    };
+    const onTE = () => {
+        const d = dragRef.current; dragRef.current = null;
+        if (!d) return;
+        const speed = d.dy / Math.max(Date.now() - d.t, 1);
+        if (d.dy > 110 || speed > 0.6) { requestClose(); return; }
+        const el = sheetRef.current;
+        if (el) { el.style.transition = "transform .3s cubic-bezier(.32,.72,0,1)"; el.style.transform = ""; }
+        if (ovRef.current) ovRef.current.style.backgroundColor = "";
+    };
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
     const setCount = useCallback((n) => { setTotal(n); countRef.current?.(id, n); }, [id]);
@@ -411,20 +451,23 @@ export default function CustomerNotesSheet({ scope = "sales", token, customer, s
     const initial = (customer.name || "?").trim()[0]?.toUpperCase() || "?";
 
     return createPortal(
-        <div className="cn-ov" data-lenis-prevent onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="cn-sheet" role="dialog" aria-modal="true" aria-label={`Notes for ${customer.name}`}>
-                <span className="cn-grab" aria-hidden="true" />
-                <div className="cn-head">
-                    <span className="cn-ico" aria-hidden="true">{initial}</span>
-                    <div className="cn-title">
-                        <h2>{customer.name}</h2>
-                        <p>
-                            <span>Notes &amp; files</span>
-                            {total != null && <span className="cn-pill">{total}</span>}
-                            {customer.gstin && <span className="cn-gst">{customer.gstin}</span>}
-                        </p>
+        <div ref={ovRef} className={`cn-ov${closing ? " out" : ""}`} data-lenis-prevent onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
+            <div ref={sheetRef} className="cn-sheet" role="dialog" aria-modal="true" aria-label={`Notes for ${customer.name}`}>
+                <div className="cn-top" onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE} onTouchCancel={onTE}>
+                    <span className="cn-grab" aria-hidden="true" />
+                    <div className="cn-head">
+                        <span className="cn-ico" aria-hidden="true">{initial}</span>
+                        <div className="cn-title">
+                            <h2>{customer.name}</h2>
+                            <p>
+                                <span>Notes &amp; files</span>
+                                {total != null && <span className="cn-pill">{total}</span>}
+                                {customer.gstin && <span className="cn-gst">{customer.gstin}</span>}
+                            </p>
+                        </div>
+                        <button type="button" className="cn-x" aria-label="Close" onClick={requestClose}><X size={18} /></button>
                     </div>
-                    <button type="button" className="cn-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
+                    <div className="cn-sub">Shared with whoever manages this customer. If it is reassigned, the new person sees everything here.</div>
                 </div>
 
                 <div className="cn-log" ref={logRef} data-lenis-prevent>
