@@ -140,7 +140,7 @@ import BrandItemDetailModal from "../catalog/BrandItemDetailModal";
 import useCategoryTree from "../../hooks/useCategoryTree.js"; // default import in your code: import useCategoryTree from ...
 import { shortLabel } from "../../hooks/useCategories.js";
 import StoreCheckoutBar from "./StoreCheckoutBar.jsx";
-
+import SearchNotice from "./SearchNotice.jsx";
 import ProductQA from "../qa/ProductQA.jsx";
 
 import BuyNowModal from "../BuyNowModal";
@@ -3228,6 +3228,8 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
     const runQueryRef = useRef(null);
     const [lightboxImages, setLightboxImages] = useState(null); // string[] | null
 
+    const [searchInfo, setSearchInfo] = useState(null);
+
     const [editingSubmissionId, setEditingSubmissionId] = useState(null);
     const [infoItemId, setInfoItemId] = useState(null);
 
@@ -3932,6 +3934,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                 inFlightMoreRef.current = false;
                 setLoadError(null);
                 setItems((prev) => (append ? mergeUnique(prev, incoming) : incoming));
+                if (!append) setSearchInfo(trimmed ? { type: res.match_type, term: res.searched_for } : null);
                 setTotal(res.total ?? incoming.length ?? null);
                 setHasMore(!!res.hasMore);
                 if (groupId) setGroupInfo(res.group || null);
@@ -4557,7 +4560,7 @@ export default function HomeProductFeed({ category, subcategory = null, q = "", 
                     />
                 )}
                 {bannersLoading && plainView && !showFullSkeleton && <BannerBlockSkeleton />}
-
+                {!loading && items.length > 0 && <SearchNotice info={searchInfo} query={q} />}
                 {showFullSkeleton
                     ? (
                         <div className="flex divide-x" style={{ borderColor: C.hair }}>

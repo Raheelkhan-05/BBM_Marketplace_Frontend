@@ -142,7 +142,7 @@ export default function MarketplaceSearchBar({
                 const res = await fetchAutocomplete(term, 8, controller.signal);
                 const list = res?.success ? res.suggestions : [];
                 setSuggestions(list);
-                setShowSuggestions(list.length > 0);
+                setShowSuggestions(list.length > 0 && document.activeElement === inputRef.current);
                 setHighlightIndex(-1);
             } catch (err) {
                 if (err?.name !== "AbortError") {

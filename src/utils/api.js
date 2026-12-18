@@ -459,8 +459,14 @@ export async function fetchImageStatuses(pendingImages) {
 // Fast pure-DB typeahead suggestions — no AI. Accepts an AbortSignal so
 // the caller can truly cancel an in-flight request (not just ignore its
 // response), which keeps rapid typing feeling instant.
-export async function fetchAutocomplete(q, limit = 8, signal) {
+// export async function fetchAutocomplete(q, limit = 8, signal) {
+//   const params = new URLSearchParams({ q, limit });
+//   const res = await fetch(`${API_BASE}/catalog-search/autocomplete?${params}`, { signal });
+//   return res.json();
+// }
+export async function fetchAutocomplete(q, limit = 8, signal, { full = false } = {}) {
   const params = new URLSearchParams({ q, limit });
+  if (full) params.set("full", "1");
   const res = await fetch(`${API_BASE}/catalog-search/autocomplete?${params}`, { signal });
   return res.json();
 }
