@@ -1,0 +1,721 @@
+/* src/components/orderBook/order-book-filters.css
+   Order Book list filters (prefix obf-): pill row, desktop dropdown, phone bottom drawer, compact calendar, animations.
+   Uses the --st-* tokens from sales-threads.css (light + dark). The drawer sits in a portal inside .st-ov, which defines the tokens too. */
+
+.obf {
+    margin-top: 10px;
+}
+
+.obf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ---------- pills ---------- */
+.obf-pillw {
+    position: relative;
+    display: inline-flex;
+    max-width: 100%;
+}
+
+.obf-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 34px;
+    border-radius: 999px;
+    border: 1.5px solid var(--st-line);
+    background: var(--st-s);
+    color: var(--st-ink);
+    transition: background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.obf-pill:hover {
+    background: var(--st-s2);
+}
+
+.obf-pill.on {
+    border-color: var(--st-pri);
+    background: color-mix(in srgb, var(--st-pri) 9%, var(--st-s));
+    color: var(--st-pri-d);
+}
+
+.obf-pill.open {
+    border-color: var(--st-lk);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-lk) 15%, transparent);
+}
+
+.obf-pill.on.open {
+    border-color: var(--st-pri);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-pri) 15%, transparent);
+}
+
+.obf-pill-b {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 31px;
+    padding: 0 12px;
+    cursor: pointer;
+    font-weight: 800;
+    font-size: .8rem;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.obf-pill.on .obf-pill-b {
+    padding-right: 4px;
+}
+
+.obf-pill.static .obf-pill-b {
+    cursor: default;
+}
+
+.obf-pill-b:focus-visible,
+.obf-pill-x:focus-visible,
+.obf-cal-n:focus-visible,
+.obf-cal-t:focus-visible,
+.obf-day:focus-visible,
+.obf-months button:focus-visible,
+.obf-presets button:focus-visible,
+.obf-opt:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--st-lk) 70%, transparent);
+    outline-offset: 2px;
+    border-radius: 999px;
+}
+
+.obf-pill-x {
+    all: unset;
+    box-sizing: border-box;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+    border-radius: 50%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease, transform .12s ease;
+}
+
+.obf-pill-x:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.obf-pill-x:active {
+    transform: scale(.88);
+}
+
+.obf-btn-t {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.obf-chev {
+    flex: none;
+    color: var(--st-mute);
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+
+.obf-pill.open .obf-chev,
+.obf-cal-t[aria-expanded="true"] .obf-chev {
+    transform: rotate(180deg);
+}
+
+.obf-clearall {
+    font-size: .8rem;
+    white-space: nowrap;
+}
+
+.obf-in {
+    animation: obf-in .2s ease both;
+}
+
+@keyframes obf-in {
+    from {
+        opacity: 0;
+        transform: scale(.92);
+    }
+}
+
+/* ---------- floating panels under a pill (desktop: date popover + salesperson dropdown) ---------- */
+.obf-pres.pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 40;
+    opacity: 0;
+    transform: translateY(-6px) scale(.97);
+    transform-origin: top left;
+    pointer-events: none;
+    transition: opacity var(--ms, 170ms) ease, transform var(--ms, 170ms) cubic-bezier(.2, .8, .2, 1);
+}
+
+.obf-pres.pop.right {
+    left: auto;
+    right: 0;
+    transform-origin: top right;
+}
+
+.obf-pres.pop.in {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+}
+
+/* ---------- desktop dropdown ---------- */
+.obf-menu {
+    display: flex;
+    flex-direction: column;
+    min-width: 230px;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--st-line);
+    background: var(--st-s);
+    box-shadow: 0 14px 38px -10px rgba(8, 39, 48, .4);
+}
+
+.obf-menu-s {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 8px 8px 4px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--st-line);
+    background: var(--st-s);
+    color: var(--st-mute);
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.obf-menu-s:focus-within {
+    border-color: var(--st-lk);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-lk) 16%, transparent);
+}
+
+.obf-menu-s input {
+    flex: 1;
+    min-width: 0;
+    min-height: 34px;
+    border: 0;
+    background: transparent;
+    color: var(--st-ink);
+    font-family: inherit;
+    font-size: 16px;
+    outline: none;
+}
+
+.obf-menu-l {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 6px 4px;
+    max-height: 264px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.obf-menu-l li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: .86rem;
+    font-weight: 700;
+    color: var(--st-ink);
+    cursor: pointer;
+    transition: background .12s ease, color .12s ease;
+}
+
+.obf-menu-l li>span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.obf-menu-l li.obfu-act {
+    background: var(--st-s2);
+}
+
+.obf-menu-l li.sel {
+    color: var(--st-pri-d);
+    font-weight: 800;
+}
+
+.obf-menu-l li svg {
+    flex: none;
+    color: var(--st-pri);
+}
+
+.obf-menu-l li.none {
+    justify-content: center;
+    color: var(--st-mute);
+    cursor: default;
+    font-weight: 600;
+}
+
+/* ---------- bottom drawer (phones) ---------- */
+.st-ov.obf-ov {
+    align-items: flex-end;
+    padding: 0;
+    background: rgba(6, 28, 35, 0);
+    animation: none;
+    transition: background .26s ease;
+}
+
+.st-ov.obf-ov.in {
+    background: rgba(6, 28, 35, .52);
+}
+
+.st-sheet.obf-dr {
+    max-width: 480px;
+    max-height: 82vh;
+    max-height: 82dvh;
+    border-radius: 22px 22px 0 0;
+    animation: none;
+    transform: translateY(100%);
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+    will-change: transform;
+}
+
+.obf-ov.in .st-sheet.obf-dr {
+    transform: none;
+}
+
+.obf-dr-top {
+    flex: none;
+    touch-action: none;
+}
+
+.obf-grab {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 9px auto 0;
+    border-radius: 999px;
+    background: var(--st-line);
+}
+
+.obf-dr-h {
+    border-bottom: 0;
+    padding-top: 6px;
+}
+
+.obf-dr .st-sh-b {
+    padding: 4px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.obf-dr-s {
+    margin: 2px 0 10px;
+}
+
+.obf-opts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+}
+
+.obf-opt {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    padding: 6px 14px;
+    border-radius: 14px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: .95rem;
+    color: var(--st-ink);
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease, transform .12s ease;
+}
+
+.obf-opt:hover {
+    background: var(--st-s2);
+}
+
+.obf-opt:active {
+    transform: scale(.985);
+}
+
+.obf-opt.sel {
+    background: color-mix(in srgb, var(--st-pri) 9%, var(--st-s));
+    color: var(--st-pri-d);
+    font-weight: 800;
+}
+
+.obf-opt-t {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.obf-opt-c {
+    flex: none;
+    color: var(--st-pri);
+}
+
+.obf-opt-none {
+    padding: 22px 0;
+    text-align: center;
+    color: var(--st-mute);
+    font-size: .88rem;
+}
+
+/* ---------- date panel (compact) ---------- */
+.obf-panel {
+    width: 300px;
+    max-width: calc(100vw - 24px);
+    padding: 10px;
+    border-radius: 14px;
+    border: 1px solid var(--st-line);
+    background: var(--st-s);
+    color: var(--st-ink);
+    box-shadow: 0 14px 38px -10px rgba(8, 39, 48, .4);
+}
+
+.obf-panel.emb {
+    width: auto;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+}
+
+.obf-presets {
+    display: flex;
+    gap: 6px;
+    margin: 0 -2px 8px;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.obf-presets::-webkit-scrollbar {
+    display: none;
+}
+
+.obf-presets button {
+    flex: none;
+    min-height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1.5px solid var(--st-line);
+    background: var(--st-s);
+    color: var(--st-ink);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: .72rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .12s;
+}
+
+.obf-presets button:hover {
+    background: var(--st-s2);
+}
+
+.obf-presets button:active {
+    transform: scale(.95);
+}
+
+.obf-cal-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 2px;
+}
+
+.obf-cal-n {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--st-ink);
+    cursor: pointer;
+    transition: background .15s, transform .12s, opacity .15s;
+}
+
+.obf-cal-n:hover:not(:disabled) {
+    background: var(--st-s2);
+}
+
+.obf-cal-n:active:not(:disabled) {
+    transform: scale(.9);
+}
+
+.obf-cal-n:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.obf-cal-t {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--st-ink);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: .86rem;
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.obf-cal-t:hover {
+    background: var(--st-s2);
+}
+
+.obf-cal-body {
+    overflow: hidden;
+}
+
+.obf-anim.fwd {
+    animation: obf-fwd .24s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.obf-anim.bk {
+    animation: obf-back .24s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes obf-fwd {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+}
+
+@keyframes obf-back {
+    from {
+        opacity: 0;
+        transform: translateX(-12px);
+    }
+}
+
+.obf-dow,
+.obf-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+.obf-dow span {
+    text-align: center;
+    padding: 3px 0;
+    font-size: .64rem;
+    font-weight: 800;
+    color: var(--st-mute);
+}
+
+.obf-days {
+    row-gap: 1px;
+}
+
+.obf-day {
+    width: 100%;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--st-ink);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: .8rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease, color .15s ease, transform .12s ease;
+}
+
+.obf-panel.emb .obf-day {
+    height: 40px;
+    font-size: .9rem;
+}
+
+.obf-day.blank {
+    pointer-events: none;
+}
+
+.obf-day:hover:not(:disabled):not(.sel):not(.mid) {
+    background: var(--st-s2);
+}
+
+.obf-day:active:not(:disabled) {
+    transform: scale(.92);
+}
+
+.obf-day:disabled {
+    opacity: .28;
+    cursor: not-allowed;
+}
+
+.obf-day.today:not(.sel) {
+    box-shadow: inset 0 0 0 1.5px var(--st-lk);
+}
+
+.obf-day.mid {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--st-pri) 14%, var(--st-s));
+}
+
+.obf-day.sel {
+    background: var(--st-pri);
+    color: #fff;
+}
+
+.obf-day.bs {
+    border-radius: 999px 0 0 999px;
+}
+
+.obf-day.be {
+    border-radius: 0 999px 999px 0;
+}
+
+.obf-day.sel.bs.be {
+    border-radius: 50%;
+}
+
+.obf-day.pv {
+    background: color-mix(in srgb, var(--st-pri) 40%, var(--st-s));
+    color: var(--st-ink);
+}
+
+.obf-months {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 6px 0 4px;
+}
+
+.obf-months button {
+    min-height: 44px;
+    border: 1.5px solid var(--st-line);
+    border-radius: 12px;
+    background: var(--st-s);
+    color: var(--st-ink);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: .84rem;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, transform .12s;
+}
+
+.obf-months button:hover:not(:disabled) {
+    background: var(--st-s2);
+}
+
+.obf-months button:active:not(:disabled) {
+    transform: scale(.95);
+}
+
+.obf-months button.cur {
+    border-color: var(--st-pri);
+    background: color-mix(in srgb, var(--st-pri) 10%, var(--st-s));
+    color: var(--st-pri-d);
+}
+
+.obf-months button:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.obf-pf {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--st-line);
+}
+
+.obf-sum {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .76rem;
+    font-weight: 800;
+    color: var(--st-mute);
+}
+
+.obf-pf .st-btn {
+    min-height: 32px;
+    padding: 0 13px;
+    font-size: .78rem;
+}
+
+/* ---------- list: soft refresh + rows fading in ---------- */
+.ob-list.fx {
+    transition: opacity .2s ease;
+}
+
+.ob-list.fx.busy {
+    opacity: .55;
+}
+
+.ob-list>li {
+    animation: obf-rise .2s ease both;
+}
+
+@keyframes obf-rise {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
+.obf-fade {
+    animation: obf-rise .25s ease both;
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+
+    .obf-pill,
+    .obf-pill-x,
+    .obf-chev,
+    .obf-pres.pop,
+    .st-ov.obf-ov,
+    .st-sheet.obf-dr,
+    .obf-opt,
+    .obf-menu-l li,
+    .obf-day,
+    .obf-cal-n,
+    .obf-presets button,
+    .obf-months button,
+    .ob-list.fx {
+        transition: none;
+    }
+
+    .obf-in,
+    .obf-anim.fwd,
+    .obf-anim.back,
+    .ob-list>li,
+    .obf-fade {
+        animation: none;
+    }
+}

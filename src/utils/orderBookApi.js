@@ -23,7 +23,9 @@ async function call(path, { token, method = "GET", body, signal, params } = {}) 
 }
 
 const reads = (base) => ({
-    list: (token, { q, status, limit, offset, signal } = {}) => call(base, { token, signal, params: { q, status, limit, offset } }),
+    // from / to: YYYY-MM-DD (a single date is from = to). salesperson: user id (team side only). Empty values are dropped.
+    list: (token, { q, status, from, to, salesperson, limit, offset, signal } = {}) =>
+        call(base, { token, signal, params: { q, status, from, to, salesperson, limit, offset } }),
     get: (token, id, signal) => call(`${base}/${id}`, { token, signal }),
 });
 
@@ -40,6 +42,8 @@ const T = "/seller/order-book";
 export const teamOrderBook = {
     ...reads(T),
     counts: (token) => call(`${T}/counts`, { token }),
+    // The people shown in the Salesperson filter.
+    salespeople: (token) => call(`${T}/salespeople`, { token }),
     process: (token, id) => call(`${T}/${id}/process`, { token, method: "POST", body: {} }),
     ship: (token, id, formData) => call(`${T}/${id}/ship`, { token, method: "POST", body: formData }),
     complete: (token, id) => call(`${T}/${id}/complete`, { token, method: "POST", body: {} }),
