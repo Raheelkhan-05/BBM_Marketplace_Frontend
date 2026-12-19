@@ -719,3 +719,32 @@
         animation: none;
     }
 }
+
+/* ---------- total value next to the order count ---------- */
+.obf-sumrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+}
+
+.obf-amt {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    color: var(--st-mute);
+}
+
+.obf-amt b {
+    font-size: .95rem;
+    font-weight: 900;
+    color: var(--st-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.obf-amt-x {
+    font-size: .72rem;
+    font-weight: 700;
+}

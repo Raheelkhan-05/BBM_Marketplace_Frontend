@@ -98,6 +98,9 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState("");
 
+    const [amount, setAmount] = useState(I.cache?.amount ?? null);
+    const [amounts, setAmounts] = useState(I.cache?.amounts ?? null);
+
     const abortRef = useRef(null);
     const seqRef = useRef(0);
     const itemsRef = useRef([]); itemsRef.current = items;
@@ -140,6 +143,7 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
             if (c) {
                 setItems(c.items); setTotal(c.total); setHasMore(c.hasMore);
                 if (c.counts) setCounts({ ...EMPTY_COUNTS, ...c.counts });
+                setAmount(c.amount ?? null); setAmounts(c.amounts ?? null);
                 setError(""); setLoading(false);
                 itemsRef.current = c.items; have = c.items.length; silent = true;
             }
@@ -157,8 +161,14 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
             const next = append ? mergeUnique(itemsRef.current, res.items || []) : res.items || [];
             setItems(next); setTotal(res.total ?? 0); setHasMore(!!res.hasMore);
             if (res.counts) setCounts({ ...EMPTY_COUNTS, ...res.counts });
+            if (!append) { setAmount(res.amount ?? null); setAmounts(res.amounts ?? null); }   // later pages don't carry it
             setError("");
-            cacheSet(key, { items: next, total: res.total ?? 0, hasMore: !!res.hasMore, counts: res.counts || cacheGet(key)?.counts || null });
+            cacheSet(key, {
+                items: next, total: res.total ?? 0, hasMore: !!res.hasMore,
+                counts: res.counts || cacheGet(key)?.counts || null,
+                amount: append ? (cacheGet(key)?.amount ?? null) : (res.amount ?? null),
+                amounts: append ? (cacheGet(key)?.amounts ?? null) : (res.amounts ?? null),
+            });
         } catch (e) {
             if (e?.name !== "AbortError" && !silent && my === seqRef.current) setHasMore(false);
         } finally {
@@ -251,6 +261,9 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
         };
     }, [dateOpen, isPhone]);
 
+    const exCancelled = filter === "all" && amount != null && amounts?.cancelled > 0
+        ? Math.round((amount - amounts.cancelled) * 100) / 100 : null;
+
     const label = filter === "all" ? "" : STATUS_LABEL[filter].toLowerCase();
     const emptyTitle = q ? "No orders match your search" : filtersOn ? "No orders match these filters" : filter === "all" ? "No orders yet" : `No ${label} orders`;
     const emptyText = q ? "Try a different customer, order number, PO number or GST number."
@@ -313,7 +326,17 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
                 ))}
             </div>
 
-            {!loading && !error && <p className="ob-note">{total} order{total === 1 ? "" : "s"}</p>}
+            {!loading && !error && (
+                <div className="ob-note obf-sumrow">
+                    <span>{total} order{total === 1 ? "" : "s"}</span>
+                    {amount != null && total > 0 && (
+                        <span className="obf-amt">
+                            Total value <b>{inr(amount)}</b>
+                            {exCancelled != null && <span className="obf-amt-x">{inr(exCancelled)} excluding cancelled</span>}
+                        </span>
+                    )}
+                </div>
+            )}
 
             {loading && items.length === 0 ? (
                 <div className="ob-list">{[0, 1, 2, 3].map((i) => <div key={i} className="st-sk tall" />)}</div>
