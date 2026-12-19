@@ -86,7 +86,7 @@ const EventRow = memo(function EventRow({ e, onOpen }) {
                     <span className="sm-tag" style={{ background: `color-mix(in srgb, ${MOD_COLOR[e.module] || C.muted} 12%, transparent)`, color: MOD_COLOR[e.module] || C.muted }}>
                         {MOD_LABEL[e.module] || "Sales"}
                     </span>
-                    {e.idle && <span className="sm-tag brk"><Clock size={12} />{fmtGap(e.gapMinutes)} break</span>}
+                    {e.idle && <span className="sm-tag brk2"><Clock size={12} />{fmtGap(e.gapMinutes)} break</span>}
                     {clickable && <span className="sm-open" style={{ color: e.idle ? C.red : C.secondary }}>{OPEN_LABEL[e.module]}<ChevronRight size={14} /></span>}
                 </span>
                 <span className="sm-ev-title" style={{ color: e.idle ? C.red : C.ink }}>{e.title}</span>

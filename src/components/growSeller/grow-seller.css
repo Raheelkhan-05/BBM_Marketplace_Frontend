@@ -1925,6 +1925,12 @@
     font-size: .92rem
 }
 
+.gsl .brk2 {
+    border-radius: 16px;
+    background: var(--red);
+    color: var(--bg);
+}
+
 .gsl .brk div {
     display: flex;
     justify-content: space-between;
