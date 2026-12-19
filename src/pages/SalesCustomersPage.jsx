@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { UserPlus, MapPin, Receipt, StickyNote, ChevronRight, Search, X, Plus, Loader2 } from "lucide-react";
+import { UserPlus, MapPin, Receipt, StickyNote, ChevronRight, Search, X, Plus, Loader2, BadgeCheck } from "lucide-react";
+import useGstCheck from "../hooks/useGstCheck.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import useSalesRealtime from "../hooks/useSalesRealtime.js";
-import { fetchSalesCustomers, setCustomerCity } from "../utils/salesApi.js";
+import { fetchSalesCustomers, setCustomerCity, lookupSalesCustomer, attachSalesCustomerGst } from "../utils/salesApi.js";
 import { toTitleCase } from "../components/growSeller/sellerHelpers.js";
 import SalesAddCustomerSheet from "../components/sales/SalesAddCustomerSheet.jsx";
 import SalesNewEnquirySheet from "../components/sales/SalesNewEnquirySheet.jsx";
@@ -12,6 +13,7 @@ import SalesEnquiryHistory from "../components/sales/SalesEnquiryHistory.jsx";
 import CustomerNotesSheet from "../components/sales/CustomerNotesSheet.jsx";
 import { ContactManager } from "../components/sales/ContactFields.jsx";
 import "../components/sales/sales-city.css";
+import "../components/growSeller/customer-gst.css";
 
 const PAGE = 12;
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -71,7 +73,69 @@ function CityLine({ c, token, say, onCity }) {
     );
 }
 
-function Card({ c, token, say, onContacts, onEnquire, onCity, onNotes }) {
+// A customer saved without a GST number can get one later. The GST records then replace the name, city and address.
+function GstLine({ c, token, say, onGst }) {
+    const [edit, setEdit] = useState(false);
+    const [val, setVal] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState("");
+    const lookup = useCallback((g) => lookupSalesCustomer(token, g), [token]);
+    const { look } = useGstCheck(val, lookup, {
+        enabled: edit,
+        existingMessage: (r) => (r.existingMine ? "You've already added a customer with this GST number." : "This GST number is already in your company's customer list."),
+    });
+    const f = look.state === "ok" ? look.data : null;
+
+    const open = () => { setVal(""); setErr(""); setEdit(true); };
+    const save = async () => {
+        if (busy || !f) return;
+        setBusy(true); setErr("");
+        const r = await attachSalesCustomerGst(token, c.id, val);
+        setBusy(false);
+        if (!r.success) return setErr(r.message || "Couldn't add the GST number.");
+        onGst(r.customer);
+        say?.(r.message);
+    };
+    const onKey = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); save(); }
+        if (e.key === "Escape") setEdit(false);
+    };
+
+    if (!edit) {
+        return (
+            <div className="cstmr-gst-line">
+                <button type="button" className="cstmr-gst-link" onClick={open}>
+                    <BadgeCheck size={14} aria-hidden="true" />Add GST number
+                </button>
+            </div>
+        );
+    }
+    return (
+        <div className="cstmr-gst-ed">
+            <div className="cstmr-gst-row">
+                <input className="cstmr-gst-in" value={val} maxLength={15} autoFocus autoComplete="off" spellCheck={false}
+                    autoCapitalize="characters" placeholder="22AAAAA0000A1Z5" aria-label="GST number"
+                    onChange={(e) => { setVal(e.target.value.toUpperCase().replace(/\s/g, "")); setErr(""); }} onKeyDown={onKey} />
+                <button type="button" className="cstmr-gst-btn" disabled={busy} onClick={() => setEdit(false)}>Cancel</button>
+                <button type="button" className="cstmr-gst-btn cstmr-gst-btn--pri" disabled={busy || !f} onClick={save}>
+                    {busy ? <Loader2 size={14} className="cstmr-gst-spin" /> : "Apply"}
+                </button>
+            </div>
+            {look.state === "checking" && <p className="cstmr-gst-hint" role="status"><Loader2 size={12} className="cstmr-gst-spin" style={{ verticalAlign: "-2px" }} /> Checking GST number…</p>}
+            {f && (
+                <div className="cstmr-gst-found">
+                    <b>{f.name}</b>
+                    {f.addressLine && <small>{f.addressLine}</small>}
+                    <small>The company name, city and address will be replaced with these GST records.</small>
+                </div>
+            )}
+            {look.state === "error" && <p className="cstmr-gst-err" role="alert">{look.error}</p>}
+            {err && <p className="cstmr-gst-err" role="alert">{err}</p>}
+        </div>
+    );
+}
+
+function Card({ c, token, say, onContacts, onEnquire, onCity, onNotes, onGst }) {
     const active = c.status === "active";
     return (
         <article className="gk-card gs-card">
@@ -79,6 +143,7 @@ function Card({ c, token, say, onContacts, onEnquire, onCity, onNotes }) {
                 <span className="gk-pill" style={{ "--a": active ? "var(--k-gt)" : "var(--k-mute)" }}>{active ? "On BBM" : "Not on BBM yet"}</span>
             </h3>
             <b className="q">{c.gstin ? `GSTIN ${c.gstin}` : "No GST number yet"}</b>
+            {!c.gstin && !c.userId && <GstLine key={c.id} c={c} token={token} say={say} onGst={onGst} />}
             <CityLine key={`${c.id}:${c.city || ""}`} c={c} token={token} say={say} onCity={onCity} />
             <div className="gs-lines">
                 {c.addressLine && <span className="sc-addr"><MapPin size={15} />{c.addressLine}</span>}
@@ -184,6 +249,11 @@ export default function SalesCustomersPage() {
         setItems((prev) => prev.map((c) => (c.id === id && c.notesCount !== n ? { ...c, notesCount: n } : c)));
     }, []);
 
+    const onGst = useCallback((cu) => {
+        setItems((prev) => prev.map((x) => (x.id === cu.id ? cu : x)));
+        loadRef.current(0, false, true);   // counts / On BBM status may have moved
+    }, []);
+
     const chips = [["all", "All", counts.all], ["active", "On BBM", counts.active], ["invited", "Not on BBM yet", counts.invited]];
 
     return (
@@ -211,11 +281,11 @@ export default function SalesCustomersPage() {
                 <div className="gs-list">{[0, 1, 2].map((i) => <div key={i} className="gk-skel" style={{ height: 150 }} />)}</div>
             ) : (
                 <div className="gs-list">
-                    {items.map((c) => <Card key={c.id} c={c} token={token} say={say} onContacts={onContacts} onEnquire={setEnquiryFor} onCity={onCity} onNotes={setNotesFor} />)}
+                    {items.map((c) => <Card key={c.id} c={c} token={token} say={say} onContacts={onContacts} onEnquire={setEnquiryFor} onCity={onCity} onNotes={setNotesFor} onGst={onGst} />)}
                     {!loading && !error && items.length === 0 && (
                         <div className="gk-empty" style={{ gridColumn: "1 / -1" }}>
                             <b>{q ? "No customers match your search" : "No customers yet"}</b>
-                            {q ? "Try a different name, contact, city or GST number." : "Add a business by its GST number. Customers your admin assigns to you show up here instantly."}
+                            {q ? "Try a different name, contact, city or GST number." : "Add a business by its GST number or company name. Customers your admin assigns to you show up here instantly."}
                         </div>
                     )}
                 </div>

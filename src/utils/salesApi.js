@@ -43,3 +43,6 @@ export const fetchCustomersAdmin = (token, { q, filter, limit, offset, sync, ass
 export const fetchSalespeople = (token) => call("/seller/customers/salespeople", { token });
 export const assignCustomerTo = (token, id, salespersonId) =>
     call(`/seller/customers/${id}/assign`, { token, method: "PUT", body: { salespersonId } });
+
+export const attachSalesCustomerGst = (token, customerId, gstin) =>
+    call(`/sales/customers/${customerId}/gst`, { token, method: "PATCH", body: { gstin } });

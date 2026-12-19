@@ -1,21 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { X, Loader2, Check } from "lucide-react";
 import { lookupSalesCustomer, addSalesCustomer } from "../../utils/salesApi.js";
+import useGstCheck from "../../hooks/useGstCheck.js";
 import { ContactRowsEditor, blankContact, collectContacts } from "./ContactFields.jsx";
 
-const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
-const IDLE = { state: "idle", data: null, error: "" };
+const existingMsg = (r) => (r.existingMine ? "You've already added this customer." : "This business is already in your company's customer list.");
 
 export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
     const [gstin, setGstin] = useState("");
-    const [look, setLook] = useState(IDLE);       // idle | checking | ok | error
+    const [name, setName] = useState("");         // company name: only used when there is no GST number
     const [city, setCity] = useState("");         // typed city: used until the GST records provide one
     const [rows, setRows] = useState(() => [blankContact()]);
     const [touched, setTouched] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const saving = useRef(false);
-    const seq = useRef(0);
 
     useEffect(() => {
         const k = (e) => { if (e.key === "Escape") onClose(); };
@@ -23,34 +22,24 @@ export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
         return () => document.removeEventListener("keydown", k);
     }, [onClose]);
 
-    const shapeOk = GSTIN_RE.test(gstin);
+    const lookup = useCallback((g) => lookupSalesCustomer(token, g), [token]);
+    const { look, shapeOk } = useGstCheck(gstin, lookup, { existingMessage: existingMsg });
 
-    // Check the GST number automatically once it is complete.
-    useEffect(() => {
-        const my = ++seq.current;
-        if (!shapeOk) { setLook(IDLE); return; }
-        setLook({ state: "checking", data: null, error: "" });
-        (async () => {
-            let r;
-            try { r = await lookupSalesCustomer(token, gstin); } catch { r = { success: false, message: "Couldn't check this GST number." }; }
-            if (my !== seq.current) return;
-            if (!r.success) return setLook({ state: "error", data: null, error: r.message || "Couldn't check this GST number." });
-            if (r.state === "invalid" || r.state === "self") return setLook({ state: "error", data: null, error: r.message || "This GST number can't be used." });
-            if (r.existing) return setLook({ state: "error", data: null, error: r.existingMine ? "You've already added this customer." : "This business is already in your company's customer list." });
-            setLook({ state: "ok", data: r, error: "" });
-        })();
-    }, [gstin, shapeOk, token]);
+    const hasGst = gstin.length > 0;
+    const partialGst = hasGst && !shapeOk;
+    const f = look.state === "ok" ? look.data : null;
+    const gstCity = f?.city || "";                               // the GST city replaces anything typed
+    const typedName = name.trim();
+    const nameOk = typedName.length >= 2;
+    const typedCity = city.trim();
+    const cityOk = !!gstCity || !typedCity || typedCity.length >= 2;
 
-    // Rows that have something typed show their problem at once; the "add a contact" hint waits until the person tried to save.
+    // Rows with something typed show their problem at once; the "add a contact" hint waits until the person tried to save.
     const col = collectContacts(rows);
     const errs = { ...col.errors };
     if (col.blank && !touched && rows[0]) delete errs[rows[0].key];
 
-    const f = look.data;
-    const gstCity = look.state === "ok" ? (f?.city || "") : "";      // the GST city replaces anything typed
-    const typedCity = city.trim();
-    const cityOk = !!gstCity || !typedCity || typedCity.length >= 2;
-    const ready = look.state === "ok" && col.ok && cityOk;
+    const ready = (hasGst ? look.state === "ok" : nameOk) && col.ok && cityOk;
 
     const save = async () => {
         setTouched(true);
@@ -59,9 +48,10 @@ export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
         let r;
         try {
             r = await addSalesCustomer(token, {
-                gstin,
+                gstin: hasGst ? gstin : "",
+                name: hasGst ? "" : typedName,
                 city: gstCity ? "" : typedCity,
-                contacts: col.list.map(({ name, phone, email }) => ({ name, phone, email })),
+                contacts: col.list.map(({ name: n, phone, email }) => ({ name: n, phone, email })),
             });
         } catch { r = { success: false, message: "Couldn't add this customer." }; }
         saving.current = false; setBusy(false);
@@ -79,20 +69,36 @@ export default function SalesAddCustomerSheet({ token, onClose, onAdded }) {
                 <div className="gk-sheet-b">
                     <form className="gs-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
                         <div className="gk-field">
-                            <label htmlFor="sc-gst">GST number</label>
+                            <label htmlFor="sc-gst">GST number (optional)</label>
                             <input id="sc-gst" className="gk-inp" style={{ textTransform: "uppercase" }} maxLength={15} autoFocus
                                 autoCapitalize="characters" spellCheck={false} placeholder="22AAAAA0000A1Z5" value={gstin}
                                 onChange={(e) => { setGstin(e.target.value.toUpperCase().replace(/\s/g, "")); setError(""); }} />
-                            {gstin.length === 15 && !shapeOk && <span className="gs-err">That doesn't look like a GST number.</span>}
                             {look.state === "checking" && <span className="gs-hint" role="status"><Loader2 size={14} className="gk-spin" style={{ verticalAlign: "-2px" }} /> Checking GST number…</span>}
                             {look.state === "error" && <span className="gs-err" role="alert">{look.error}</span>}
+                            {partialGst && look.state !== "error" && (
+                                gstin.length === 15 || touched
+                                    ? <span className="gs-err">Enter all 15 characters of the GST number, or clear it to add without one.</span>
+                                    : null
+                            )}
+                            {!hasGst && <span className="gs-hint">With a GST number we fill in the company name, city and address. Without one, enter the company name below and add the GST number later.</span>}
                         </div>
 
-                        {look.state === "ok" && f && (
+                        {f && (
                             <div className="gs-found">
                                 <b><Check size={15} style={{ verticalAlign: "-2px" }} /> {f.name}</b>
-                                <small>{[f.state === "registered" ? "On BBM" : "Not on BBM yet"].join(" · ")}</small>
+                                <small>{f.state === "registered" ? "On BBM" : "Not on BBM yet"}</small>
                                 {f.addressLine && <small>{f.addressLine}</small>}
+                            </div>
+                        )}
+
+                        {!f && (
+                            <div className="gk-field">
+                                <label htmlFor="sc-name">Company name{!hasGst && " *"}</label>
+                                <input id="sc-name" className="gk-inp" maxLength={160} autoComplete="off" placeholder="Customer's company name"
+                                    value={name} onChange={(e) => { setName(e.target.value); setError(""); }} />
+                                {touched && !hasGst && !nameOk
+                                    ? <span className="gs-err" role="alert">Enter the company name, or a GST number.</span>
+                                    : <span className="gs-hint">Required when there is no GST number. Adding the GST number later replaces it with the verified name.</span>}
                             </div>
                         )}
 

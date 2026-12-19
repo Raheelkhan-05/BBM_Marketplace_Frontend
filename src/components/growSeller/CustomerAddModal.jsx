@@ -1,10 +1,13 @@
-// Add customers by GST number, one at a time or in bulk.
-//   registered on BBM -> "Add customer"; not on BBM -> "Add & invite" (saved as Invited, then the invite is shared).
-import { useEffect, useMemo, useRef, useState } from "react";
+// Add customers, one at a time or in bulk.
+//   with a GST number -> checked automatically (registered on BBM: "Add customer"; not on BBM: "Add & invite").
+//   without one       -> saved by company name (+ optional city / contacts); the GST number can be added later from the card.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Check, Upload, Loader2, Send, UserPlus, Clock } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { lookupCustomer, addCustomer, bulkAddCustomers, grantCredit } from "../../utils/sellerCustomersApi.js";
+import useGstCheck from "../../hooks/useGstCheck.js";
+import { ContactRowsEditor, blankContact, collectContacts } from "../sales/ContactFields.jsx";
 import "./customers.css";
 
 const GST_RE = /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g;
@@ -20,11 +23,12 @@ export default function CustomerAddModal({ onClose, onChanged, onInvite, initial
 
     // single
     const [gstin, setGstin] = useState("");
-    const [lk, setLk] = useState({ loading: false, data: null, err: "" });
+    const [name, setName] = useState("");
+    const [city, setCity] = useState("");
+    const [rows, setRows] = useState(() => [blankContact()]);
     const [busy, setBusy] = useState(false);
     const [limit, setLimit] = useState(""); // optional credit limit (registered customers only)
     const [err, setErr] = useState("");
-    const seq = useRef(0);
 
     // bulk
     const [text, setText] = useState("");
@@ -53,31 +57,33 @@ export default function CustomerAddModal({ onClose, onChanged, onInvite, initial
     }, []);
 
     // auto-check as soon as 15 characters are typed
-    useEffect(() => {
-        setErr("");
-        setLimit("");
-        if (gstin.length !== 15) { seq.current += 1; setLk({ loading: false, data: null, err: "" }); return undefined; }
-        const my = ++seq.current;
-        const ctl = new AbortController();
-        setLk({ loading: true, data: null, err: "" });
-        lookupCustomer(token, gstin, ctl.signal).then((res) => {
-            if (my !== seq.current) return;
-            if (!res.success) setLk({ loading: false, data: null, err: res.message || "Couldn't check this GST number." });
-            else setLk({ loading: false, data: res, err: "" });
-        }).catch(() => { });
-        return () => ctl.abort();
-    }, [gstin, token]);
+    const lookup = useCallback((g) => lookupCustomer(token, g), [token]);
+    const { look } = useGstCheck(gstin, lookup, { existingMessage: () => "This business is already in your customers." });
+    useEffect(() => { setErr(""); setLimit(""); }, [gstin]);
 
-    const d = lk.data;
-    const problem = lk.err || (d && (d.state === "invalid" || d.state === "self") ? d.message : "");
-    const canAdd = !!d && !d.existing && (d.state === "registered" || d.state === "unregistered");
+    const d = look.state === "ok" ? look.data : null;
+    const problem = look.state === "error" ? look.error : "";
+    const partial = gstin.length > 0 && gstin.length < 15;
+    const nameOk = name.trim().length >= 2;
+    const canAdd = gstin ? !!d : nameOk;
+
+    const col = collectContacts(rows);
+    const rowErrs = col.blank ? {} : col.errors;   // contacts are optional here, but a typed one must be valid
 
     const addSingle = async () => {
-        if (busy || !canAdd) return;
+        if (busy) return;
+        if (partial) return setErr("Enter all 15 characters of the GST number, or clear it to add without one.");
+        if (!canAdd) return setErr(gstin ? "Wait for the GST number to be checked." : "Enter the company name, or a GST number.");
+        if (!col.blank && !col.ok) return setErr("Fix the contact details first.");
         const lim = Number(limit);
         if (limit !== "" && !(lim > 0 && lim <= 1e9)) return setErr("Enter a valid credit limit, or leave it empty.");
         setBusy(true); setErr("");
-        const res = await addCustomer(token, gstin);
+        const res = await addCustomer(token, {
+            gstin,
+            name: gstin ? "" : name.trim(),
+            city: gstin ? "" : city.trim(),
+            contacts: col.list.map(({ name: n, phone, email }) => ({ name: n, phone, email })),
+        });
         if (!res.success) { setBusy(false); return setErr(res.message || "Couldn't add this customer."); }
 
         let message = res.message;
@@ -125,7 +131,7 @@ export default function CustomerAddModal({ onClose, onChanged, onInvite, initial
 
                     {!results && (
                         <div className="gcu-tabs" role="tablist">
-                            <button type="button" role="tab" aria-selected={tab === "single"} onClick={() => setTab("single")}>By GST number</button>
+                            <button type="button" role="tab" aria-selected={tab === "single"} onClick={() => setTab("single")}>One customer</button>
                             <button type="button" role="tab" aria-selected={tab === "bulk"} onClick={() => setTab("bulk")}>Bulk add</button>
                         </div>
                     )}
@@ -133,30 +139,29 @@ export default function CustomerAddModal({ onClose, onChanged, onInvite, initial
                     <div className="gcu-bd" data-lenis-prevent>
                         {tab === "single" && (<>
                             <div className="gcu-f">
-                                <label htmlFor="gcu-g">GST number</label>
+                                <label htmlFor="gcu-g">GST number (optional)</label>
                                 <div className="gcu-inp">
                                     <input id="gcu-g" value={gstin} maxLength={15} placeholder="e.g. 24ABCDE1234F1Z5" autoComplete="off" autoCapitalize="characters"
                                         onChange={(e) => setGstin(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))} />
-                                    {lk.loading && <Loader2 size={16} className="gcu-spin" />}
+                                    {look.state === "checking" && <Loader2 size={16} className="gcu-spin" />}
                                 </div>
-                                <p className="gcu-n">We check whether this business is already on BBM.</p>
+                                <p className="gcu-n">With a GST number we fetch the company name and address and check whether they are on BBM. Without one, enter the company name below.</p>
                             </div>
 
                             {problem && <p className="gcu-err" role="alert">{problem}</p>}
 
-                            {d && (d.state === "registered" || d.state === "unregistered") && (
+                            {d && (
                                 <div className="gcu-card">
                                     <div className="gcu-who">
                                         <span className="gcu-av">{(d.name || "?")[0].toUpperCase()}</span>
                                         <div><b>{d.name}</b><small>{[d.gstin, d.location].filter(Boolean).join(" · ")}</small></div>
                                     </div>
-                                    {d.existing ? <span className="gcu-pill mute"><Check size={13} />Already in your customers</span>
-                                        : d.state === "registered" ? <span className="gcu-pill ok"><Check size={13} />On BBM Marketplace</span>
-                                            : <span className="gcu-pill warn"><Clock size={13} />Not on BBM yet</span>}
-                                    {!d.existing && d.state === "unregistered" && (
+                                    {d.state === "registered" ? <span className="gcu-pill ok"><Check size={13} />On BBM Marketplace</span>
+                                        : <span className="gcu-pill warn"><Clock size={13} />Not on BBM yet</span>}
+                                    {d.state === "unregistered" && (
                                         <p className="gcu-n" style={{ margin: 0 }}>We'll save them as invited and open a message you can send them to join BBM.</p>
                                     )}
-                                    {!d.existing && d.state === "registered" && (
+                                    {d.state === "registered" && (
                                         <div className="gcu-f">
                                             <label htmlFor="gcu-lim">Credit limit per month (optional)</label>
                                             <div className="gcu-inp">
@@ -169,6 +174,30 @@ export default function CustomerAddModal({ onClose, onChanged, onInvite, initial
                                     )}
                                 </div>
                             )}
+
+                            {!d && (<>
+                                <div className="gcu-f">
+                                    <label htmlFor="gcu-name">Company name{!gstin && " *"}</label>
+                                    <div className="gcu-inp">
+                                        <input id="gcu-name" value={name} maxLength={160} autoComplete="off" placeholder="Customer's company name"
+                                            onChange={(e) => { setName(e.target.value); setErr(""); }} />
+                                    </div>
+                                    <p className="gcu-n">Required when there is no GST number. Adding the GST number later replaces it with the verified name.</p>
+                                </div>
+                                <div className="gcu-f">
+                                    <label htmlFor="gcu-city">City (optional)</label>
+                                    <div className="gcu-inp">
+                                        <input id="gcu-city" value={city} maxLength={60} autoComplete="off" placeholder="e.g. Surat"
+                                            onChange={(e) => { setCity(e.target.value); setErr(""); }} />
+                                    </div>
+                                </div>
+                            </>)}
+
+                            <div className="gcu-f">
+                                <label>Contacts (optional)</label>
+                                <ContactRowsEditor rows={rows} errors={rowErrs} idPrefix="gc"
+                                    onChange={(next) => { setRows(next); setErr(""); }} />
+                            </div>
                             {err && <p className="gcu-err" role="alert">{err}</p>}
                         </>)}
 
@@ -217,7 +246,7 @@ export default function CustomerAddModal({ onClose, onChanged, onInvite, initial
                         {results ? (
                             <button type="button" className="gcu-btn go blk" onClick={() => onClose?.()}>Done</button>
                         ) : tab === "single" ? (
-                            <button type="button" className="gcu-btn go blk" disabled={busy || !canAdd} onClick={addSingle}>
+                            <button type="button" className="gcu-btn go blk" disabled={busy || partial || !canAdd} onClick={addSingle}>
                                 {busy ? <Loader2 size={16} className="gcu-spin" /> : d?.state === "unregistered" ? <Send size={16} /> : <UserPlus size={16} />}
                                 {busy ? "Saving…" : d?.state === "unregistered" ? "Add & invite" : limit ? "Add & set credit" : "Add customer"}
                             </button>

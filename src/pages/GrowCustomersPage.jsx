@@ -1,15 +1,17 @@
 // src/pages/GrowCustomersPage.jsx — the seller's customers, with credit and custom pricing managed right on each customer.
-//   Auto-added from orders / credit requests, or added by GST number (optionally with a credit limit).
+//   Auto-added from orders / credit requests, or added by GST number (optionally with a credit limit) or, without a GST number, by company name.
+//   A customer saved without a GST number can get one later ("Add GST number"): the GST records then replace its name / address / city.
 //   Custom pricing: per buyer, many products (GrowCustomerPricing sheet). Needs the customer to be on BBM (has a userId).
 //   Realtime: credit:changed + orders_changed (socket) -> silent refetch; also on reconnect / tab focus.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Send, User, UsersRound, Trash2, StickyNote, UserPlus, Upload as UploadIcon, Check, Clock, TrendingUp, Tag, ChevronDown, X } from "lucide-react";
+import { Send, User, UsersRound, Trash2, StickyNote, UserPlus, Upload as UploadIcon, Check, Clock, TrendingUp, Tag, ChevronDown, X, BadgeCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import CustomerNotesSheet from "../components/sales/CustomerNotesSheet.jsx";
 import { useSocket } from "../context/SocketContext.jsx";
 import useInfiniteScrollSentinel from "../hooks/useInfiniteScrollSentinel";
 import CustomerAddModal from "../components/growSeller/CustomerAddModal.jsx";
+import CustomerGstSheet from "../components/growSeller/CustomerGstSheet.jsx";
 import LimitDialog from "../components/credit/LimitDialog.jsx";
 import GrowCustomerPricing from "../components/grow/GrowCustomerPricing.jsx";
 import Ic from "../components/growSeller/Ic.jsx";
@@ -24,6 +26,7 @@ import {
 } from "../utils/sellerCustomersApi.js";
 import "../components/growSeller/grow-store.css";
 import "../components/growSeller/salesperson-filter.css";
+import "../components/growSeller/customer-gst.css";
 
 const PAGE = 12;
 const FILTERS = ["all", "active", "invited", "requests", "credit"];
@@ -41,7 +44,13 @@ const initialFilter = () => {
 // ── credit block on a customer card ─────────────────────────────────────────
 function CreditBlock({ c, busy, on }) {
     if (!c.userId) {
-        return <p className="cr-note tracking-wide" style={{ marginTop: 12 }}>Credit becomes available once they join BBM. You can already set custom prices.</p>;
+        return (
+            <p className="cr-note tracking-wide" style={{ marginTop: 12 }}>
+                {c.gstin
+                    ? "Credit becomes available once they join BBM. You can already set custom prices."
+                    : "Add their GST number to enable credit and custom prices."}
+            </p>
+        );
     }
     const cr = c.credit || { status: "none", limit: 0, used: 0 };
     const pct = cr.limit > 0 ? Math.min(100, Math.round((cr.used / cr.limit) * 100)) : 0;
@@ -117,15 +126,17 @@ function CreditBlock({ c, busy, on }) {
 
 function CustomerCard({ c, hl, busy, on, canAssign }) {
     const active = c.status === "active";
+    const noGst = !c.gstin;
+    const canAddGst = noGst && !c.userId;   // a customer already linked to a BBM account keeps that account
     return (
         <article className={`card${hl ? " hl" : ""}`} id={c.credit?.id ? `customer-credit-${c.credit.id}` : undefined}>
             <div className="top mb-3">
                 <div className="in">
                     <h3>
                         {toTitleCase(c.name)}
-                        <span className={`stt rfq ${active ? "approved" : "pending_review"}`}>{active ? "Customer" : "Invite"}</span>
+                        <span className={`stt rfq ${active ? "approved" : "pending_review"}`}>{active ? "Customer" : noGst ? "No GST" : "Invite"}</span>
                     </h3>
-                    {c.gstin && <b className="q">GSTIN {c.gstin}</b>}
+                    {c.gstin ? <b className="q">GSTIN {c.gstin}</b> : <b className="q">No GST number yet</b>}
                     {(c.addressLine || c.location) && <small>{c.addressLine || c.location}</small>}
                 </div>
             </div>
@@ -156,8 +167,7 @@ function CustomerCard({ c, hl, busy, on, canAssign }) {
                     <li><Ic n="repeat" /><span>{c.ordersCount ? `${c.ordersCount} order${c.ordersCount === 1 ? "" : "s"} · ${inr(c.totalSpent)}` : "No orders yet"}</span></li>
                     {c.lastOrderAt && <li><Ic n="clock" /><span>Last order {day(c.lastOrderAt)}</span></li>}
                 </>) : (
-                    // <li><Ic n="clock" /><span>{c.invitedAt ? `Invited ${day(c.invitedAt)} · waiting to join BBM` : "Not on BBM yet · send an invite"}</span></li>
-                    <li><Ic n="clock" /><span>{c.invitedAt ? `Invited ${day(c.invitedAt)} · waiting to join BBM` : "Not on BBM yet"}</span></li>
+                    <li><Ic n="clock" /><span>{noGst ? "Saved without a GST number" : c.invitedAt ? `Invited ${day(c.invitedAt)} · waiting to join BBM` : "Not on BBM yet"}</span></li>
                 )}
             </ul>
 
@@ -166,11 +176,14 @@ function CustomerCard({ c, hl, busy, on, canAssign }) {
             <div className="rf">
                 <div className="tm"><Ic n="clock" /><span><b>Added {day(c.addedAt)}</b></span></div>
                 <div className="rowa">
+                    {canAddGst && (
+                        <button type="button" className="bt go sm cstmr-gst-add" onClick={() => on.gst(c)}><BadgeCheck size={15} />Add GST number</button>
+                    )}
                     {(c.userId || c.gstin) && (
                         <button type="button" className="bt sm" onClick={() => on.pricing(c)}><Tag size={15} />Custom pricing</button>
                     )}
                     <button type="button" className="bt sm" onClick={() => on.notes(c)}><StickyNote size={15} />Notes{c.notesCount > 0 ? ` · ${c.notesCount}` : ""}</button>
-                    {!active && (
+                    {!active && c.gstin && (
                         <button type="button" className="bt go sm" onClick={() => on.invite(c)}><Send size={15} />{c.invitedAt ? "Invite again" : "Invite"}</button>
                     )}
                     <button type="button" className="bt sm" onClick={() => on.remove(c)} aria-label={`Remove ${c.name}`}><Trash2 size={15} />Remove</button>
@@ -200,6 +213,7 @@ export default function GrowCustomersPage() {
     const [modal, setModal] = useState(null); // null | "single" | "bulk"
     const [dlg, setDlg] = useState(null);     // { kind: "approve" | "grant" | "change", c }
     const [pricingFor, setPricingFor] = useState(null); // customer whose custom prices are open
+    const [gstFor, setGstFor] = useState(null);         // customer (saved without a GST number) that gets one
     const [busy, setBusy] = useState({});     // customerId -> true
     const [hlId, setHlId] = useState(null);
 
@@ -369,6 +383,7 @@ export default function GrowCustomersPage() {
         toggle: (c, enabled) => runCredit(c, () => setCreditEnabled(token, c.userId, enabled), enabled ? "Credit turned on." : "Credit turned off."),
         pricing: (c) => setPricingFor(c),
         notes: (c) => setNotesFor(c),
+        gst: (c) => setGstFor(c),
         invite, remove,
     };
 
@@ -398,7 +413,7 @@ export default function GrowCustomersPage() {
     const emptyText = q ? "Try a different name or GST number."
         : filter === "requests" ? "When a buyer asks to buy on credit, it shows up here instantly."
             : filter === "credit" ? "Approve a request, or open a customer and set a credit limit."
-                : "They appear here as soon as a buyer orders from you. You can also add a business by its GST number.";
+                : "They appear here as soon as a buyer orders from you. You can also add a business by its GST number or company name.";
 
     return (
         <div className="v">
@@ -489,6 +504,14 @@ export default function GrowCustomersPage() {
                     onClose={() => setModal(null)}
                     onChanged={(message) => { if (message) say(message); refresh(); }}
                     onInvite={invite}
+                />
+            )}
+
+            {gstFor && (
+                <CustomerGstSheet
+                    customer={gstFor}
+                    onClose={() => setGstFor(null)}
+                    onDone={(message) => { setGstFor(null); if (message) say(message); refresh(); }}
                 />
             )}
 

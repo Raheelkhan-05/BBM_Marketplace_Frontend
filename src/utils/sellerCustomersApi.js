@@ -28,7 +28,9 @@ const qs = (o) => {
 // ---- customers -------------------------------------------------------------
 export const fetchCustomers = (token, { q, filter, limit, offset, sync, signal }) => cust(token, qs({ q, filter, limit, offset, sync }), { signal });
 export const lookupCustomer = (token, gstin, signal) => cust(token, "/lookup", { method: "POST", body: { gstin }, signal });
-export const addCustomer = (token, gstin) => cust(token, "", { method: "POST", body: { gstin } });
+// input: a GST string (old form) or { gstin?, name?, city?, contacts? }
+export const addCustomer = (token, input) => cust(token, "", { method: "POST", body: typeof input === "string" ? { gstin: input } : input });
+export const attachCustomerGst = (token, id, gstin) => cust(token, `/${id}/gst`, { method: "PATCH", body: { gstin } });
 export const bulkAddCustomers = (token, gstins) => cust(token, "/bulk", { method: "POST", body: { gstins } });
 export const markCustomerInvited = (token, id) => cust(token, `/${id}/invite`, { method: "POST" });
 export const removeCustomer = (token, id) => cust(token, `/${id}`, { method: "DELETE" });
