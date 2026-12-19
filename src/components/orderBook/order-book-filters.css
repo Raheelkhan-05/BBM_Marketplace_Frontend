@@ -721,30 +721,325 @@
 }
 
 /* ---------- total value next to the order count ---------- */
-.obf-sumrow {
+.obf-amt-x {
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+/* ---------- line under the tabs: count + exact total of the rows on screen ---------- */
+.obfu-note {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: 2px 12px;
-}
-
-.obf-amt {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
+    margin: 12px 2px 0;
+    font-size: .92rem;
+    font-weight: 700;
     color: var(--st-mute);
 }
 
-.obf-amt b {
-    font-size: .95rem;
+.obfu-total b {
+    margin-left: 6px;
+    font-size: 1.05rem;
     font-weight: 900;
     color: var(--st-ink);
     font-variant-numeric: tabular-nums;
 }
 
-.obf-amt-x {
-    font-size: .72rem;
-    font-weight: 700;
+.obfu-hint {
+    margin: 4px 2px 0;
+    font-size: .82rem;
+    line-height: 1.45;
+    color: var(--st-mute);
+}
+
+/* ---------- status tiles: Completed + Pending (big), stages (medium), Cancelled + All (small) ---------- */
+.obfu-tiles {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.obfu-big-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.obfu-tile {
+    --c: var(--st-ink);
+    all: unset;
+    box-sizing: border-box;
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    border: 1.5px solid var(--st-line);
+    background: var(--st-s);
+    color: var(--st-ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+
+.obfu-tile:hover {
+    background: var(--st-s2);
+}
+
+.obfu-tile:active {
+    transform: scale(.985);
+}
+
+.obfu-tile:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--st-lk) 70%, transparent);
+    outline-offset: 2px;
+}
+
+/* the colour follows the status (same as the status chips in the list) */
+.obfu-t-pending {
+    --c: var(--st-pri);
+}
+
+.obfu-t-placed {
+    --c: var(--st-lk);
+}
+
+.obfu-t-processed {
+    --c: var(--st-warn);
+}
+
+.obfu-t-shipped {
+    --c: var(--st-pri-d);
+}
+
+.obfu-t-completed {
+    --c: var(--st-ok);
+}
+
+.obfu-t-cancelled {
+    --c: var(--st-mute);
+}
+
+.obfu-tile-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.obfu-tile-l {
+    font-weight: 800;
+    color: var(--st-mute);
+    white-space: nowrap;
+    transition: color .15s ease;
+}
+
+.obfu-tile-n {
+    min-width: 26px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-align: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: var(--st-s2);
+    color: var(--st-mute);
+    transition: background .15s ease, color .15s ease, opacity .2s ease;
+}
+
+.obfu-tile-a {
+    font-weight: 900;
+    letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    transition: color .15s ease, opacity .2s ease;
+}
+
+/* big: Completed + Pending */
+.obfu-big {
+    gap: 8px;
+    padding: 14px 16px;
+    border-radius: 18px;
+}
+
+.obfu-big .obfu-tile-l {
+    font-size: 1rem;
+}
+
+.obfu-big .obfu-tile-n {
+    font-size: .85rem;
+}
+
+.obfu-big .obfu-tile-a {
+    font-size: clamp(1.3rem, 5.4vw, 1.75rem);
+}
+
+/* medium: Placed / Processed / Shipped */
+.obfu-mid {
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 14px;
+}
+
+.obfu-mid .obfu-tile-l {
+    font-size: .9rem;
+}
+
+.obfu-mid .obfu-tile-n {
+    font-size: .8rem;
+}
+
+.obfu-mid .obfu-tile-a {
+    font-size: 1.1rem;
+}
+
+/* small: Cancelled + All (one line, auto width) */
+.obfu-small-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.obfu-sm {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 5px 12px;
+    border-radius: 999px;
+}
+
+.obfu-sm .obfu-tile-l {
+    font-size: .86rem;
+}
+
+.obfu-sm .obfu-tile-n {
+    font-size: .76rem;
+    padding: 1px 7px;
+}
+
+.obfu-sm .obfu-tile-a {
+    font-size: .95rem;
+}
+
+/* selected: full colour + ring */
+.obfu-tile[aria-pressed="true"] {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 10%, var(--st-s));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 14%, transparent);
+}
+
+.obfu-tile[aria-pressed="true"] .obfu-tile-l,
+.obfu-tile[aria-pressed="true"] .obfu-tile-a {
+    color: var(--c);
+}
+
+.obfu-tile[aria-pressed="true"] .obfu-tile-n {
+    background: var(--c);
+    color: var(--st-s);
+}
+
+/* partly selected: a stage inside Pending is applied (lighter than selected) */
+.obfu-tile[aria-pressed="mixed"] {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 6%, var(--st-s));
+}
+
+.obfu-tile[aria-pressed="mixed"] .obfu-tile-l,
+.obfu-tile[aria-pressed="mixed"] .obfu-tile-a {
+    color: var(--c);
+}
+
+.obfu-tile[aria-pressed="mixed"] .obfu-tile-n {
+    background: color-mix(in srgb, var(--c) 20%, var(--st-s));
+    color: var(--c);
+}
+
+/* the stage panel under Pending (always visible), with an arrow pointing up at Pending */
+.obfu-sub {
+    --sb: var(--st-line);
+    --sg: var(--st-s2);
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    border-radius: 16px;
+    border: 1.5px solid var(--sb);
+    background: var(--sg);
+    transition: border-color .15s ease, background .15s ease;
+}
+
+.obfu-sub.on {
+    --sb: color-mix(in srgb, var(--st-pri) 38%, var(--st-line));
+    --sg: color-mix(in srgb, var(--st-pri) 5%, var(--st-s));
+}
+
+.obfu-sub::before {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: calc(75% + 2.5px);
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    transform: rotate(45deg);
+    border-radius: 3px 0 0 0;
+    background: var(--sg);
+    border-left: 1.5px solid var(--sb);
+    border-top: 1.5px solid var(--sb);
+    transition: border-color .15s ease, background .15s ease;
+}
+
+/* while new numbers load, the old ones are dimmed */
+.obfu-tiles.busy .obfu-tile-a,
+.obfu-tiles.busy .obfu-tile-n {
+    opacity: .5;
+}
+
+/* phones */
+@media (max-width: 480px) {
+    .obfu-big {
+        padding: 12px;
+    }
+
+    .obfu-mid {
+        padding: 8px;
+    }
+
+    .obfu-mid .obfu-tile-l {
+        font-size: .82rem;
+    }
+
+    .obfu-mid .obfu-tile-a {
+        font-size: .98rem;
+    }
+
+    /* Cancelled + All stay side by side: two compact lines each */
+    .obfu-sm {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        gap: 1px;
+        padding: 6px 10px;
+        border-radius: 12px;
+    }
+
+    .obfu-sm .obfu-tile-a {
+        font-size: .9rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .obfu-tile,
+    .obfu-tile-l,
+    .obfu-tile-n,
+    .obfu-tile-a {
+        transition: none;
+    }
+
+    .obfu-sub,
+    .obfu-sub::before {
+        transition: none;
+    }
 }

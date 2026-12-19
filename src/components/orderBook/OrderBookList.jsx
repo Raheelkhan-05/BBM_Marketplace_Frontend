@@ -11,7 +11,7 @@ import { Search, X, Inbox, Loader2, CalendarDays, User } from "lucide-react";
 import useInfiniteScrollSentinel from "../../hooks/useInfiniteScrollSentinel";
 import useOrderBookLive from "../../hooks/useOrderBookLive.js";
 import { cacheGet, cacheSet, nsOf } from "../../utils/salesThreadCache.js";
-import { FILTERS, inr, listTime, itemsSummary, STATUS_LABEL } from "./orderBookFmt.js";
+import { inr, listTime, itemsSummary, STATUS_LABEL } from "./orderBookFmt.js";
 import StatusChip from "./StatusChip.jsx";
 import { Presence, FilterPill, FilterSelect, DatePanel, Drawer, useMedia, ymd, dateLabel } from "./OrderBookFilterUi.jsx";
 import "../sales/sales-threads.css";
@@ -20,7 +20,29 @@ import "./order-book-filters.css";
 
 const PAGE = 15;
 const MAX_PAGE = 100;
-const EMPTY_COUNTS = { all: 0, placed: 0, processed: 0, shipped: 0, completed: 0, cancelled: 0 };
+const EMPTY_COUNTS = { all: 0, pending: 0, placed: 0, processed: 0, shipped: 0, completed: 0, cancelled: 0 };
+const LABEL = { ...STATUS_LABEL, pending: "Pending" };
+const n1 = (n) => `${n} order${n === 1 ? "" : "s"}`;
+const money = (n) => {
+    const x = Number(n) || 0;
+    return "₹" + x.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 });
+};
+const OPEN_STAGES = ["placed", "processed", "shipped"];
+
+// One tile: name + count badge on top, amount below. size: "big" | "mid" | "sm".
+// state: "true" (selected) | "mixed" (a child inside it is selected) | "false".
+function Tile({ v, label, size, state, count, amount, onClick, extra }) {
+    return (
+        <button type="button" className={`obfu-tile obfu-${size} obfu-t-${v}`} aria-pressed={state}
+            aria-label={`${label}: ${n1(count)}, ${amount}`} onClick={onClick} {...extra}>
+            <span className="obfu-tile-h">
+                <span className="obfu-tile-l">{label}</span>
+                <span className="obfu-tile-n">{count}</span>
+            </span>
+            <span className="obfu-tile-a">{amount}</span>
+        </button>
+    );
+}
 const mergeUnique = (prev, inc) => { const s = new Set(prev.map((i) => i.id)); return [...prev, ...inc.filter((i) => !s.has(i.id))]; };
 
 /* ------------------------------ remembered view (survives opening an order and coming back) ------------------------------ */
@@ -237,7 +259,10 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
 
     const clearDate = () => { setDFrom(""); setDTo(""); };
     const clearAll = () => { setDFrom(""); setDTo(""); setPerson(""); setFilter("all"); setDateOpen(false); };
-    const onDateChange = ({ from: f, to: t }) => { setDFrom(f); setDTo(t); };
+    const onDateChange = ({ from: f, to: t }) => {
+        if (!dateActive && (f || t) && filter === "all") setFilter("completed");
+        setDFrom(f); setDTo(t);
+    };
 
     // On a computer the calendar floats under the Date pill (no layout shift); on a phone it opens in the bottom drawer.
     const toggleDate = () => {
@@ -261,16 +286,22 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
         };
     }, [dateOpen, isPhone]);
 
-    const exCancelled = filter === "all" && amount != null && amounts?.cancelled > 0
-        ? Math.round((amount - amounts.cancelled) * 100) / 100 : null;
+    // const exCancelled = filter === "all" && amount != null && amounts?.cancelled > 0
+    //     ? Math.round((amount - amounts.cancelled) * 100) / 100 : null;
 
-    const label = filter === "all" ? "" : STATUS_LABEL[filter].toLowerCase();
+    const label = filter === "all" ? "" : LABEL[filter].toLowerCase();
     const emptyTitle = q ? "No orders match your search" : filtersOn ? "No orders match these filters" : filter === "all" ? "No orders yet" : `No ${label} orders`;
     const emptyText = q ? "Try a different customer, order number, PO number or GST number."
         : filtersOn ? "Try changing or clearing the filters."
             : filter !== "all" ? "Orders will show up here as they move through this step."
                 : team ? "Orders your salespeople punch will appear here the moment they are placed."
                     : "When a customer gives you an order, punch it here so your team can process it.";
+
+    const inPending = filter === "pending" || OPEN_STAGES.includes(filter);
+    const tile = (v, size, state, onClick, extra) => (
+        <Tile key={v} v={v} size={size} label={LABEL[v] || "All"} state={state}
+            count={counts[v] ?? 0} amount={amounts ? money(amounts[v]) : "–"} onClick={onClick} extra={extra} />
+    );
 
     return (
         <div className="ob st-listpage" ref={rootRef}>
@@ -302,7 +333,7 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
 
                         {filter !== "all" && (
                             <div className="obf-pill on static obf-in">
-                                <span className="obf-pill-b">Status: {STATUS_LABEL[filter]}</span>
+                                <span className="obf-pill-b">Status: {LABEL[filter]}</span>
                                 <button type="button" className="obf-pill-x" aria-label="Clear status filter" onClick={() => setFilter("all")}><X size={13} aria-hidden="true" /></button>
                             </div>
                         )}
@@ -318,23 +349,33 @@ export default function OrderBookList({ mode, api, token, base, title, subtitle,
                 </div>
             )}
 
-            <div className="st-tabs" role="group" aria-label="Filter orders">
-                {FILTERS.map(([v, l]) => (
-                    <button key={v} type="button" className={`st-tab ob-tab ${v}`} aria-pressed={filter === v} onClick={() => setFilter(v)}>
-                        {l}<span className="n">{counts[v] ?? 0}</span>
-                    </button>
-                ))}
+            <div className={`obfu-tiles${loading ? " busy" : ""}`} role="group" aria-label="Filter orders">
+                <div className="obfu-big-row">
+                    {tile("completed", "big", String(filter === "completed"), () => setFilter("completed"))}
+                    {tile("pending", "big", filter === "pending" ? "true" : inPending ? "mixed" : "false",
+                        () => setFilter(filter === "pending" ? "all" : "pending"))}
+                </div>
+
+                <div className={`obfu-sub${inPending ? " on" : ""}`} role="group" aria-label="Pending orders by stage">
+                    {OPEN_STAGES.map((k) => tile(k, "mid", String(filter === k), () => setFilter(filter === k ? "pending" : k)))}
+                </div>
+
+                <div className="obfu-small-row">
+                    {tile("cancelled", "sm", String(filter === "cancelled"), () => setFilter("cancelled"))}
+                    {tile("all", "sm", String(filter === "all"), () => setFilter("all"))}
+                </div>
             </div>
 
             {!loading && !error && (
-                <div className="ob-note obf-sumrow">
-                    <span>{total} order{total === 1 ? "" : "s"}</span>
-                    {amount != null && total > 0 && (
-                        <span className="obf-amt">
-                            Total value <b>{inr(amount)}</b>
-                            {exCancelled != null && <span className="obf-amt-x">{inr(exCancelled)} excluding cancelled</span>}
-                        </span>
-                    )}
+                <div className="obfu-note">
+                    <span>{n1(total)}</span>
+                    {amount != null && total > 0 && <span className="obfu-total">Total value<b>{inr(amount)}</b></span>}
+                </div>
+            )}
+            {dateActive && (
+                <div className="obfu-hint">
+                    Completed and cancelled orders count on the day they were completed or cancelled.
+                    Pending orders show their latest stage and carry forward until completed.
                 </div>
             )}
 
